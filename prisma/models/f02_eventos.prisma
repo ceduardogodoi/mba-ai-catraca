@@ -1,0 +1,27 @@
+// F02: eventos.
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+}
+
+model Event {
+  id          String      @id
+  organizerId String      @map("organizer_id")
+  organizer   User        @relation(fields: [organizerId], references: [id])
+  name        String
+  venue       String
+  startsAt    DateTime    @map("starts_at") @db.Timestamptz(3)
+  // Mínimo 1, por CHECK acrescentado à mão na migração.
+  capacity    Int
+  // Maior que zero, por CHECK acrescentado à mão na migração.
+  priceCents  Int         @map("price_cents")
+  status      EventStatus @default(DRAFT)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([organizerId])
+  @@index([status, startsAt])
+  @@map("events")
+}
