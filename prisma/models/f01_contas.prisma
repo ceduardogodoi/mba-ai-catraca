@@ -13,6 +13,7 @@ model User {
   role         UserRole
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   sessions     Session[]
+  events       Event[]
 
   @@map("users")
 }

@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../shared/http.js";
 import { authenticate, MESSAGES, registerParticipant } from "./accounts.js";
 import { safeNext } from "./next.js";
-import { LoginPage, OrganizerHomePage, RegisterPage } from "./pages.js";
-import { endSession, requireOrganizer, startSession } from "./session.js";
+import { LoginPage, RegisterPage } from "./pages.js";
+import { endSession, startSession } from "./session.js";
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -71,15 +71,6 @@ export function contasRoutes(): Hono<AppEnv> {
   routes.post("/sair", async (c) => {
     await endSession(c);
     return c.redirect("/", 303);
-  });
-
-  routes.get("/organizador", requireOrganizer, (c) => {
-    const user = c.var.user;
-    if (!user) {
-      // A guarda já barrou o visitante; isto só estreita o tipo.
-      return c.redirect("/entrar", 302);
-    }
-    return c.html(<OrganizerHomePage user={user} />);
   });
 
   return routes;

@@ -16,10 +16,10 @@ describe("app", () => {
     expect(await res.json()).toEqual({ status: "ok" });
   });
 
-  it("renderiza a página inicial em HTML", async () => {
+  it("renderiza a vitrine na página inicial, em HTML", async () => {
     const res = await app.request("/");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
-    expect(await res.text()).toContain("<h1>Catraca</h1>");
+    expect(await res.text()).toContain("<h1>Eventos</h1>");
   });
 });

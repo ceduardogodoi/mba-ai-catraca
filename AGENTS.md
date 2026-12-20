@@ -65,8 +65,8 @@ scripts/           gates, criação de migração e conferência do arquivo de e
 
 1. **Vagas têm dono único.** Só a feature F03 calcula vagas ocupadas e disponíveis. Nenhuma outra feature refaz essa conta: usa a função que F03 provê.
 2. **Status do ingresso tem dono único.** Toda mudança de status passa pelas transições de F03, que são condicionais ao status atual. Nunca faça `UPDATE` de status por fora.
-3. **Toda escrita que mexe em vaga trava o evento.** Compra, resposta do gateway, edição de lotação e cancelamento rodam em `db.$transaction(async (tx) => ...)`, com a linha do evento travada antes de ler ou escrever. O Prisma 7 não tem API de trava de linha: use ``tx.$queryRaw`SELECT ... FOR UPDATE` `` dentro da transação, e só `tx` (nunca `db`) até o fim dela.
-4. **Toda rota da área de organizador passa pela guarda de dono do evento.** Evento de outro organizador responde igual a evento inexistente, na leitura e nas ações.
+3. **Toda escrita que mexe em vaga trava o evento.** Compra, resposta do gateway, edição de lotação e cancelamento rodam em `db.$transaction(async (tx) => ...)`, com a linha do evento travada antes de ler ou escrever. O Prisma 7 não tem API de trava de linha: a trava é `lockEvent(tx, eventId)` (`src/features/eventos/lock.ts`), que faz ``tx.$queryRaw`SELECT ... FOR UPDATE` `` e devolve o evento atual. Chame-a primeiro e use só `tx` (nunca `db`) até o fim da transação.
+4. **Toda rota da área de organizador passa pela guarda de dono do evento.** Evento de outro organizador responde igual a evento inexistente, na leitura e nas ações. A guarda é `requireOwnedEvent` (`src/features/eventos/ownership.ts`), que entrega o evento em `c.var.event`; nenhuma rota carrega o evento só pelo id.
 5. **Textos do brief são literais.** Mensagens de check-in, `Ingressos esgotados`, códigos de erro e campos da API são copiados do PRD, com acentos e caixa.
 6. **Dinheiro é inteiro em centavos** no banco e na API. A interface formata em reais (`R$ 0,00`).
 7. **O modo padrão segue a tabela do gateway.** Atraso menor só por variável de ambiente, usada nos testes.
@@ -75,7 +75,7 @@ scripts/           gates, criação de migração e conferência do arquivo de e
 
 1. Cada feature fica em `src/features/<nome>/` e só importa de outra feature o que o PRD lista como provido por ela.
 2. Em arquivos compartilhados (`src/app.tsx`, `src/seed/index.ts`), acrescente uma linha e não reorganize o resto: outras branches mexem no mesmo lugar.
-3. Os modelos de cada feature ficam no arquivo dela, `prisma/models/fNN_nome.prisma`. Migrações são criadas com `npm run migrate:new -- fNN_descricao`, nunca escritas do zero, e revisadas antes do commit. Uma migração que já está na `main` nunca é editada: crie outra.
+3. Os modelos de cada feature ficam no arquivo dela, `prisma/models/fNN_nome.prisma`. Migrações são criadas com `npm run migrate:new -- fNN_descricao`, nunca escritas do zero, e revisadas antes do commit. Uma migração que já está na `main` nunca é editada: crie outra. A única edição manual permitida no SQL gerado é acrescentar, no fim e com um comentário, o que o Prisma não declara no schema, como as restrições `CHECK` de `events` (lotação mínima 1 e preço maior que zero).
 4. SQL cru (`$queryRaw`, `$executeRaw`) só onde o Prisma não cobre, como a trava de linha, e sempre com parâmetros do template, nunca concatenando texto.
 5. Seeders são idempotentes: rodar de novo não pode dar erro nem duplicar dados.
 6. Testes de regra de negócio usam o Postgres de verdade, nunca mock de banco. Cada teste cria os próprios dados, com identificadores únicos, e não depende de tabela vazia.
@@ -83,6 +83,10 @@ scripts/           gates, criação de migração e conferência do arquivo de e
 8. Não adicione dependência sem necessidade clara e sem registrar o motivo na spec da feature.
 9. Identificadores no código em inglês (tipos, funções, variáveis, modelos e campos do Prisma). URLs, pastas de feature e textos da interface em português: `src/features/contas/`, `/entrar`, `Acesso negado`.
 10. Tabelas e colunas em `snake_case`, por `@@map` e `@map` no Prisma: o modelo `User` com o campo `passwordHash` vira a tabela `users` com a coluna `password_hash`.
+11. A página de gestão do evento (`ManagementPage`, em `src/features/eventos/pages.tsx`) tem quatro seções. Check-in, painel e cancelamento têm arquivo próprio em `src/features/eventos/sections/` (`checkin-section.tsx`, `dashboard-section.tsx`, `cancel-section.tsx`), e a compra tem `purchase-section.tsx`, na página pública. A feature dona troca o conteúdo do próprio arquivo, mantendo o `<section>`, o `<h2>` e as props de `sections/props.ts`, e não toca nas outras seções nem em `pages.tsx`.
+12. Ação de uma seção segue enviar, redirecionar, ler: a rota `POST` passa por `requireOwnedEvent`, faz a ação e responde `303` para `/organizador/eventos/:id` com o resultado na query string; a seção lê `query` e mostra a mensagem.
+13. Id recebido de fora (rota, formulário, API) passa por `isSafeId` (`src/shared/ids.ts`) antes de ir a uma consulta. O que não passa é tratado como inexistente: nunca `500`.
+14. Dinheiro e datas só são convertidos e formatados por `src/shared/money.ts` e `src/shared/datetime.ts` (fuso fixo `-03:00`, sem `Intl`).
 
 ### Git
 

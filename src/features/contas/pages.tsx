@@ -84,9 +84,3 @@ export const LoginPage: FC<LoginPageProps> = ({
     </p>
   </Layout>
 );
-
-export const OrganizerHomePage: FC<{ user: CurrentUser }> = ({ user }) => (
-  <Layout title="Área do organizador" user={user}>
-    <h1>Área do organizador</h1>
-  </Layout>
-);
