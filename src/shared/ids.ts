@@ -15,3 +15,14 @@ export function newId(prefix: string): string {
   }
   return `${prefix}_${random}`;
 }
+
+const SAFE_ID = /^[A-Za-z0-9_]{1,64}$/;
+
+/**
+ * Diz se um id recebido de fora (rota, formulário, API) pode ir a uma consulta.
+ * Todo id do produto sai de `newId` e passa aqui; o que não passa não existe,
+ * e nem chega ao banco (o Postgres recusa, por exemplo, texto com NUL).
+ */
+export function isSafeId(value: unknown): value is string {
+  return typeof value === "string" && SAFE_ID.test(value);
+}
