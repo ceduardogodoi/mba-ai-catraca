@@ -27,6 +27,15 @@ Se a porta 3210 estiver ocupada, use outra: `CATRACA_PORT=3999 npm run up`.
 | Produto (`$WEB`) | `http://localhost:3210` |
 | API de parceiros (`$API`) | `http://localhost:3210` |
 
+| Página | Caminho | Quem acessa |
+|---|---|---|
+| Vitrine | `/` | Todos |
+| Página pública do evento | `/eventos/<id>` | Todos, se o evento estiver publicado |
+| Área do organizador | `/organizador` | Organizador |
+| Página de gestão do evento | `/organizador/eventos/<id>` | O organizador dono do evento |
+
+O organizador cria o evento em `Criar evento`, na área dele. O evento nasce rascunho e só aparece na vitrine depois de `Publicar`, na página de gestão. Datas são lidas e mostradas no horário de Brasília (`-03:00`); o preço é digitado em reais (`100`, `100,00` ou `1.234,56`).
+
 ## Credenciais
 
 Contas criadas pela seed a cada `npm run up`:
@@ -60,5 +69,9 @@ Os links dos PRs da wave paralela entram aqui quando a wave 4 for entregue.
 ### Stack
 
 TypeScript em Node.js, porque Node é o único runtime garantido na máquina de quem avalia. PostgreSQL em container, porque travas de linha e transações resolvem a lotação sob concorrência de forma demonstrável. Prisma para schema, migrações e consultas, em vez de infraestrutura de banco escrita à mão. Hono com páginas renderizadas no servidor, sem JavaScript no navegador: o produto não precisa de atualização em tempo real, e um projeto só reduz os conflitos entre agentes trabalhando em paralelo. Docker Compose sobe e derruba tudo com um comando.
+
+### Eventos
+
+O status do evento é uma coluna só (`DRAFT`, `PUBLISHED` ou `CANCELLED`), de modo que "à venda" é simplesmente `PUBLISHED` e não existe evento publicado e cancelado ao mesmo tempo. Evento de outro organizador responde `404`, igual a evento inexistente: um `403` confirmaria que o id existe. Edição e publicação rodam em transação com a linha do evento travada, a mesma trava que a compra e o cancelamento vão usar. O banco recusa lotação menor que 1 e preço menor ou igual a zero por `CHECK`, mesmo que a validação da aplicação falhe.
 
 As demais decisões (lotação sob concorrência, resposta assíncrona do gateway e isolamento da avaliação) serão descritas aqui conforme as features forem entregues.
