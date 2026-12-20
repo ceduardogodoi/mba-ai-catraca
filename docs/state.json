@@ -19,9 +19,9 @@
       "id": "F01",
       "nome": "Contas e acesso",
       "wave": 1,
-      "status": "especificada",
+      "status": "concluida",
       "pasta": "docs/features/F01-contas-e-acesso",
-      "relatorio": null
+      "relatorio": "docs/features/F01-contas-e-acesso/avaliacoes/2026-12-20-02.md"
     },
     {
       "id": "F02",
