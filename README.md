@@ -29,7 +29,17 @@ Se a porta 3210 estiver ocupada, use outra: `CATRACA_PORT=3999 npm run up`.
 
 ## Credenciais
 
-As contas da seed chegam com a feature F01 e a chave de parceiro com a F04. Esta seção será preenchida na entrega de cada uma.
+Contas criadas pela seed a cada `npm run up`:
+
+| Conta | E-mail | Senha | Papel |
+|---|---|---|---|
+| Organizador A | `org-a@catraca.test` | `catraca-org-a` | Organizador |
+| Organizador B | `org-b@catraca.test` | `catraca-org-b` | Organizador |
+| Participante | `participante@catraca.test` | `catraca-participante` | Participante |
+
+Entre em `http://localhost:3210/entrar`. Novas contas de participante são criadas em `/cadastro`; organizador só existe pela seed.
+
+A chave de parceiro chega com a feature F04 e será documentada aqui na entrega dela.
 
 ## Mapa dos artefatos
 

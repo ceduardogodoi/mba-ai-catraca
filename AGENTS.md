@@ -81,6 +81,8 @@ scripts/           gates, criação de migração e conferência do arquivo de e
 6. Testes de regra de negócio usam o Postgres de verdade, nunca mock de banco. Cada teste cria os próprios dados, com identificadores únicos, e não depende de tabela vazia.
 7. Teste de concorrência repete o cenário várias vezes, cada vez em dados novos. Passar uma vez não prova nada.
 8. Não adicione dependência sem necessidade clara e sem registrar o motivo na spec da feature.
+9. Identificadores no código em inglês (tipos, funções, variáveis, modelos e campos do Prisma). URLs, pastas de feature e textos da interface em português: `src/features/contas/`, `/entrar`, `Acesso negado`.
+10. Tabelas e colunas em `snake_case`, por `@@map` e `@map` no Prisma: o modelo `User` com o campo `passwordHash` vira a tabela `users` com a coluna `password_hash`.
 
 ### Git
 
