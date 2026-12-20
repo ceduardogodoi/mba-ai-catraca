@@ -206,8 +206,6 @@ Sete features. O harness (wave 0) não é feature do produto e tem critérios pr
 | F06 | Painel | 4 | R03, R04, R05, R12, R13 | F02, F03 |
 | F07 | Cancelamento | 5 | R02, R05, R09, R10, R11, R12, R13 | F02, F03, F04, F05, F06 |
 
-A numeração segue a ordem das waves; no documento de research, painel e cancelamento aparecem com os IDs trocados.
-
 ### Princípio de divisão
 
 O **estado** que as features compartilham nasce cedo, e cada feature posterior só **lê** ou **escreve** nele:
