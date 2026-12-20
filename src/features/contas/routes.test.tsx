@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app.js";
 import { newId } from "../../shared/ids.js";
+import { createUser, loginAs } from "../../test/accounts.js";
 import { createTestDb } from "../../test/db.js";
-import { hashPassword } from "./password.js";
 import { safeNext } from "./routes.js";
 import { SESSION_COOKIE } from "./session.js";
 
@@ -37,26 +37,6 @@ function sessionCookie(res: Response): string {
     throw new Error(`Resposta sem cookie de sessão: ${header}`);
   }
   return pair;
-}
-
-async function createUser(role: "PARTICIPANT" | "ORGANIZER") {
-  const password = `senha-${newId("pw")}`;
-  const user = await db.user.create({
-    data: {
-      id: newId("usr"),
-      name: `Conta ${newId("nome")}`,
-      email: uniqueEmail(),
-      passwordHash: await hashPassword(password),
-      role,
-    },
-  });
-  return { user, password };
-}
-
-async function loginAs(email: string, password: string): Promise<string> {
-  const res = await post("/entrar", { email, password });
-  expect(res.status).toBe(303);
-  return sessionCookie(res);
 }
 
 describe("cadastro", () => {
@@ -107,7 +87,10 @@ describe("cadastro", () => {
     });
     await post("/sair", {}, { Cookie: sessionCookie(signup) });
 
-    const cookie = await loginAs(email, "senha-da-bia");
+    const cookie = await loginAs(app, {
+      email: email,
+      password: "senha-da-bia",
+    });
     const home = await app.request("/", { headers: { Cookie: cookie } });
     expect(await home.text()).toContain("Sair");
   });
@@ -141,7 +124,7 @@ describe("cadastro", () => {
   });
 
   it("responde 422 para e-mail já cadastrado em outra caixa", async () => {
-    const { user } = await createUser("PARTICIPANT");
+    const { user } = await createUser(db, { role: "PARTICIPANT" });
     const res = await post("/cadastro", {
       name: "Impostor",
       email: user.email.toUpperCase(),
@@ -194,8 +177,8 @@ describe("cadastro", () => {
 
 describe("login", () => {
   it("leva o participante para a raiz e o organizador para a área dele", async () => {
-    const participant = await createUser("PARTICIPANT");
-    const organizer = await createUser("ORGANIZER");
+    const participant = await createUser(db, { role: "PARTICIPANT" });
+    const organizer = await createUser(db, { role: "ORGANIZER" });
 
     const p = await post("/entrar", {
       email: participant.user.email,
@@ -213,7 +196,7 @@ describe("login", () => {
   });
 
   it("aceita o e-mail em outra caixa e com espaços", async () => {
-    const { user, password } = await createUser("PARTICIPANT");
+    const { user, password } = await createUser(db, { role: "PARTICIPANT" });
     const res = await post("/entrar", {
       email: `  ${user.email.toUpperCase()} `,
       password,
@@ -222,7 +205,7 @@ describe("login", () => {
   });
 
   it("responde igual para e-mail desconhecido e senha errada", async () => {
-    const { user } = await createUser("ORGANIZER");
+    const { user } = await createUser(db, { role: "ORGANIZER" });
     const unknownEmail = uniqueEmail();
 
     const unknown = await post("/entrar", {
@@ -250,7 +233,7 @@ describe("login", () => {
   });
 
   it("segue o next local, pela query string ou pelo formulário", async () => {
-    const { user, password } = await createUser("ORGANIZER");
+    const { user, password } = await createUser(db, { role: "ORGANIZER" });
     const credentials = { email: user.email, password };
 
     const byQuery = await post("/entrar?next=/organizador?aba=1", credentials);
@@ -267,7 +250,7 @@ describe("login", () => {
     "example.com",
     "",
   ])("ignora o next %j", async (next) => {
-    const { user, password } = await createUser("PARTICIPANT");
+    const { user, password } = await createUser(db, { role: "PARTICIPANT" });
     const credentials = { email: user.email, password };
 
     const byQuery = await post(
@@ -318,8 +301,11 @@ describe("safeNext", () => {
 
 describe("logout", () => {
   it("apaga a sessão: o cookie antigo deixa de valer", async () => {
-    const { user, password } = await createUser("ORGANIZER");
-    const cookie = await loginAs(user.email, password);
+    const { user, password } = await createUser(db, { role: "ORGANIZER" });
+    const cookie = await loginAs(app, {
+      email: user.email,
+      password: password,
+    });
 
     const before = await app.request("/organizador", {
       headers: { Cookie: cookie },
@@ -342,9 +328,12 @@ describe("logout", () => {
   });
 
   it("encerra só a sessão do cookie enviado", async () => {
-    const { user, password } = await createUser("ORGANIZER");
-    const first = await loginAs(user.email, password);
-    const second = await loginAs(user.email, password);
+    const { user, password } = await createUser(db, { role: "ORGANIZER" });
+    const first = await loginAs(app, { email: user.email, password });
+    const second = await loginAs(app, {
+      email: user.email,
+      password: password,
+    });
 
     await post("/sair", {}, { Cookie: first });
 
@@ -369,9 +358,11 @@ describe("área do organizador", () => {
   });
 
   it("nega o participante sem mostrar nada da área", async () => {
-    const { user, password } = await createUser("PARTICIPANT");
+    const { user, password } = await createUser(db, { role: "PARTICIPANT" });
     const res = await app.request("/organizador", {
-      headers: { Cookie: await loginAs(user.email, password) },
+      headers: {
+        Cookie: await loginAs(app, { email: user.email, password }),
+      },
     });
 
     expect(res.status).toBe(403);
@@ -381,9 +372,11 @@ describe("área do organizador", () => {
   });
 
   it("mostra o título ao organizador", async () => {
-    const { user, password } = await createUser("ORGANIZER");
+    const { user, password } = await createUser(db, { role: "ORGANIZER" });
     const res = await app.request("/organizador", {
-      headers: { Cookie: await loginAs(user.email, password) },
+      headers: {
+        Cookie: await loginAs(app, { email: user.email, password }),
+      },
     });
 
     expect(res.status).toBe(200);
@@ -401,9 +394,11 @@ describe("cabeçalho", () => {
   });
 
   it("mostra nome e Sair ao participante", async () => {
-    const { user, password } = await createUser("PARTICIPANT");
+    const { user, password } = await createUser(db, { role: "PARTICIPANT" });
     const res = await app.request("/", {
-      headers: { Cookie: await loginAs(user.email, password) },
+      headers: {
+        Cookie: await loginAs(app, { email: user.email, password }),
+      },
     });
     const body = await res.text();
 
@@ -415,9 +410,11 @@ describe("cabeçalho", () => {
   });
 
   it("mostra nome, Área do organizador e Sair ao organizador", async () => {
-    const { user, password } = await createUser("ORGANIZER");
+    const { user, password } = await createUser(db, { role: "ORGANIZER" });
     const res = await app.request("/", {
-      headers: { Cookie: await loginAs(user.email, password) },
+      headers: {
+        Cookie: await loginAs(app, { email: user.email, password }),
+      },
     });
     const body = await res.text();
 

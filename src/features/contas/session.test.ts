@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Db } from "../../db/prisma.js";
 import type { AppEnv } from "../../shared/http.js";
-import { newId } from "../../shared/ids.js";
+import { createUser } from "../../test/accounts.js";
 import { createTestDb } from "../../test/db.js";
 import {
   createSession,
@@ -38,18 +38,6 @@ function buildApp(database: Db): Hono<AppEnv> {
 
 const app = buildApp(db);
 
-async function createAccount(role: "PARTICIPANT" | "ORGANIZER") {
-  return db.user.create({
-    data: {
-      id: newId("usr"),
-      name: `Conta ${role}`,
-      email: `${newId("sessao")}@teste.example`,
-      passwordHash: "scrypt$00$00",
-      role,
-    },
-  });
-}
-
 async function cookieFor(userId: string): Promise<string> {
   return `${SESSION_COOKIE}=${await createSession(db, userId)}`;
 }
@@ -61,7 +49,7 @@ describe("loadSession", () => {
   });
 
   it("grava a conta da sessão, sem o hash da senha", async () => {
-    const account = await createAccount("PARTICIPANT");
+    const { user: account } = await createUser(db, { role: "PARTICIPANT" });
     const res = await app.request("/quem", {
       headers: { Cookie: await cookieFor(account.id) },
     });
@@ -77,7 +65,7 @@ describe("loadSession", () => {
   });
 
   it("guarda no banco o SHA-256 do token, nunca o token", async () => {
-    const account = await createAccount("PARTICIPANT");
+    const { user: account } = await createUser(db, { role: "PARTICIPANT" });
     const token = await createSession(db, account.id);
 
     const sessions = await db.session.findMany({
@@ -97,7 +85,7 @@ describe("loadSession", () => {
   });
 
   it("trata sessão expirada como visitante", async () => {
-    const account = await createAccount("ORGANIZER");
+    const { user: account } = await createUser(db, { role: "ORGANIZER" });
     const cookie = await cookieFor(account.id);
     await db.session.updateMany({
       where: { userId: account.id },
@@ -141,7 +129,7 @@ describe.each([
   });
 
   it("nega o papel errado com 403, sem o conteúdo da rota", async () => {
-    const account = await createAccount(denied);
+    const { user: account } = await createUser(db, { role: denied });
     const res = await app.request(path, {
       headers: { Cookie: await cookieFor(account.id) },
     });
@@ -153,7 +141,7 @@ describe.each([
   });
 
   it("deixa o papel certo seguir", async () => {
-    const account = await createAccount(allowed);
+    const { user: account } = await createUser(db, { role: allowed });
     const res = await app.request(path, {
       headers: { Cookie: await cookieFor(account.id) },
     });
