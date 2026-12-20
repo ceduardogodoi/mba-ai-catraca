@@ -1,29 +1,12 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../shared/http.js";
 import { authenticate, MESSAGES, registerParticipant } from "./accounts.js";
+import { safeNext } from "./next.js";
 import { LoginPage, OrganizerHomePage, RegisterPage } from "./pages.js";
 import { endSession, requireOrganizer, startSession } from "./session.js";
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
-}
-
-/**
- * `next` só vale como caminho local: começa com `/` e não com `//`. A barra
- * invertida também é recusada, porque navegadores a leem como `/`.
- */
-export function safeNext(value: unknown): string | null {
-  if (typeof value !== "string") {
-    return null;
-  }
-  if (
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.includes("\\")
-  ) {
-    return null;
-  }
-  return value;
 }
 
 export function contasRoutes(): Hono<AppEnv> {

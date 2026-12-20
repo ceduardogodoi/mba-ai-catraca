@@ -5,6 +5,7 @@ import { createMiddleware } from "hono/factory";
 import type { Db } from "../../db/prisma.js";
 import type { AppEnv, CurrentUser } from "../../shared/http.js";
 import { newId } from "../../shared/ids.js";
+import { safeNext } from "./next.js";
 import { accessDeniedPage } from "./pages.js";
 
 export const SESSION_COOKIE = "catraca_session";
@@ -80,7 +81,9 @@ export const loadSession = createMiddleware<AppEnv>(async (c, next) => {
 
 function loginRedirectPath(c: Context<AppEnv>): string {
   const url = new URL(c.req.url);
-  return `/entrar?next=${encodeURIComponent(url.pathname + url.search)}`;
+  // Caminho que o login recusaria como `next` nem é enviado.
+  const next = safeNext(url.pathname + url.search);
+  return next ? `/entrar?next=${encodeURIComponent(next)}` : "/entrar";
 }
 
 function requireRole(role: CurrentUser["role"]) {

@@ -3,7 +3,7 @@ import { createApp } from "../../app.js";
 import { newId } from "../../shared/ids.js";
 import { createUser, loginAs } from "../../test/accounts.js";
 import { createTestDb } from "../../test/db.js";
-import { safeNext } from "./routes.js";
+import { safeNext } from "./next.js";
 import { SESSION_COOKIE } from "./session.js";
 
 const db = createTestDb();
@@ -287,15 +287,125 @@ describe("login", () => {
   });
 });
 
+describe("next com caractere de controle ou barra invertida", () => {
+  const values = [
+    "/%09/example.com",
+    "/%0a/example.com",
+    "/%0d/example.com",
+    "/%0d%0aSet-Cookie:x=1",
+    "/%00/example.com",
+    "/%5Cexample.com",
+    "/%7f/example.com",
+    "/%1f/example.com",
+    // Codificado duas vezes: chega ao servidor ainda como `/%09/...`.
+    "/%2509/example.com",
+    "/%252509/example.com",
+    "/%2F/example.com",
+    "/%E0%A4%A",
+  ];
+
+  it.each(values)(
+    "na query string, %j vira Location: / e cria uma sessão",
+    async (next) => {
+      const { user, password } = await createUser(db, { role: "PARTICIPANT" });
+      const res = await post(`/entrar?next=${next}`, {
+        email: user.email,
+        password,
+      });
+
+      expect(res.status).toBe(303);
+      expect(res.headers.get("location")).toBe("/");
+      expect(res.headers.get("set-cookie")).toContain(`${SESSION_COOKIE}=`);
+      expect(await db.session.count({ where: { userId: user.id } })).toBe(1);
+    },
+  );
+
+  it.each(values)(
+    "no campo do formulário, %j vira Location: /",
+    async (next) => {
+      const { user, password } = await createUser(db, { role: "PARTICIPANT" });
+      // Uma vez como o navegador enviaria o valor literal, outra já decodificado.
+      for (const field of [next, decodeOrKeep(next)]) {
+        const res = await post("/entrar", {
+          email: user.email,
+          password,
+          next: field,
+        });
+        expect(res.status).toBe(303);
+        expect(res.headers.get("location")).toBe("/");
+      }
+      expect(await db.session.count({ where: { userId: user.id } })).toBe(2);
+    },
+  );
+
+  it("o organizador vai para a área dele quando o next é recusado", async () => {
+    const { user, password } = await createUser(db, { role: "ORGANIZER" });
+    const res = await post("/entrar?next=/%09/example.com", {
+      email: user.email,
+      password,
+    });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/organizador");
+  });
+
+  it("o formulário de login não reexibe o next recusado", async () => {
+    const res = await app.request("/entrar?next=/%09/example.com");
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).not.toContain('name="next"');
+    expect(body).not.toContain("example.com");
+  });
+
+  it("a guarda não repassa ao login um caminho que ele recusaria", async () => {
+    const res = await app.request("/organizador?x=%0d%0aSet-Cookie:x=1");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/entrar");
+  });
+});
+
+function decodeOrKeep(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 describe("safeNext", () => {
-  it("só aceita caminho que começa com uma barra", () => {
+  it("aceita caminho local, com query string e acentos codificados", () => {
     expect(safeNext("/")).toBe("/");
-    expect(safeNext("/eventos/evt_1?x=1")).toBe("/eventos/evt_1?x=1");
+    expect(safeNext("/eventos/evt_1?x=1&y=a%20b")).toBe(
+      "/eventos/evt_1?x=1&y=a%20b",
+    );
+    expect(safeNext("/eventos?nome=jo%C3%A3o")).toBe("/eventos?nome=jo%C3%A3o");
+    expect(safeNext("/eventos?nome=joão")).toBe("/eventos?nome=joão");
+  });
+
+  it("recusa o que não é caminho local", () => {
     expect(safeNext("//example.com")).toBeNull();
     expect(safeNext("https://example.com")).toBeNull();
-    expect(safeNext("/\\example.com")).toBeNull();
+    expect(safeNext("example.com")).toBeNull();
+    expect(safeNext("")).toBeNull();
     expect(safeNext(undefined)).toBeNull();
     expect(safeNext(["/a", "/b"])).toBeNull();
+  });
+
+  it("recusa barra invertida e todo caractere de controle, crus ou codificados", () => {
+    expect(safeNext("/\\example.com")).toBeNull();
+    expect(safeNext("/%5cexample.com")).toBeNull();
+    const controls = [...Array.from({ length: 0x20 }, (_, code) => code), 0x7f];
+    for (const code of controls) {
+      const hex = code.toString(16).padStart(2, "0");
+      expect(safeNext(`/${String.fromCharCode(code)}/example.com`)).toBeNull();
+      expect(safeNext(`/%${hex}/example.com`)).toBeNull();
+      expect(safeNext(`/%25${hex}/example.com`)).toBeNull();
+    }
+  });
+
+  it("recusa codificação malformada sem lançar erro", () => {
+    expect(safeNext("/%")).toBeNull();
+    expect(safeNext("/%zz")).toBeNull();
+    expect(safeNext("/%E0%A4%A")).toBeNull();
   });
 });
 
