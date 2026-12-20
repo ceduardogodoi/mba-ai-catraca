@@ -1,0 +1,60 @@
+// F03: ingressos e cobranças do gateway simulado.
+
+enum TicketChannel {
+  WEB
+  PARTNER
+}
+
+enum TicketStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  CANCELLED
+  REFUNDED
+}
+
+enum GatewayOutcome {
+  APPROVED
+  DECLINED
+}
+
+model Ticket {
+  id             String                 @id
+  // 8 caracteres, usado no check-in.
+  code           String                 @unique
+  eventId        String                 @map("event_id")
+  event          Event                  @relation(fields: [eventId], references: [id])
+  channel        TicketChannel
+  // Conta do participante; nulo nas compras da API de parceiros.
+  buyerUserId    String?                @map("buyer_user_id")
+  buyer          User?                  @relation(fields: [buyerUserId], references: [id])
+  buyerEmail     String                 @map("buyer_email")
+  status         TicketStatus           @default(PENDING)
+  // Preço do evento na hora da compra. Maior que zero, por CHECK acrescentado
+  // à mão na migração.
+  pricePaidCents Int                    @map("price_paid_cents")
+  // Marca de check-in: F05 escreve.
+  checkedInAt    DateTime?              @map("checked_in_at") @db.Timestamptz(3)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  gatewayCharge  SimulatedGatewayCharge?
+
+  @@index([eventId, status])
+  @@index([buyerUserId])
+  @@map("tickets")
+}
+
+// Cobrança registrada pelo gateway simulado: o desfecho e quando a resposta é
+// devida. Não guarda nenhum dado de cartão.
+model SimulatedGatewayCharge {
+  id          String         @id
+  ticketId    String         @unique @map("ticket_id")
+  ticket      Ticket         @relation(fields: [ticketId], references: [id])
+  outcome     GatewayOutcome
+  dueAt       DateTime       @map("due_at") @db.Timestamptz(3)
+  deliveredAt DateTime?      @map("delivered_at") @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([deliveredAt, dueAt])
+  @@map("simulated_gateway_charges")
+}
