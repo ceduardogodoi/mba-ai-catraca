@@ -10,13 +10,16 @@
     "em_correcao",
     "concluida"
   ],
-  "harness": { "wave": 0, "status": "concluida" },
+  "harness": {
+    "wave": 0,
+    "status": "concluida"
+  },
   "features": [
     {
       "id": "F01",
       "nome": "Contas e acesso",
       "wave": 1,
-      "status": "pendente",
+      "status": "especificada",
       "pasta": "docs/features/F01-contas-e-acesso",
       "relatorio": null
     },
