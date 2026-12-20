@@ -6,7 +6,8 @@ const RANDOM_LENGTH = 12;
 
 /**
  * Gera um identificador `<prefix>_<12 caracteres aleatórios>`.
- * Prefixos em uso: `usr` (conta), `ses` (sessão), `evt` (evento), `tkt` (ingresso).
+ * Prefixos em uso: `usr` (conta), `ses` (sessão), `evt` (evento), `tkt` (ingresso),
+ * `chg` (cobrança do gateway simulado).
  */
 export function newId(prefix: string): string {
   let random = "";

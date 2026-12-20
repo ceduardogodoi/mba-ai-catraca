@@ -31,10 +31,21 @@ Se a porta 3210 estiver ocupada, use outra: `CATRACA_PORT=3999 npm run up`.
 |---|---|---|
 | Vitrine | `/` | Todos |
 | Página pública do evento | `/eventos/<id>` | Todos, se o evento estiver publicado |
+| Meus ingressos | `/meus-ingressos` | Participante |
 | Área do organizador | `/organizador` | Organizador |
 | Página de gestão do evento | `/organizador/eventos/<id>` | O organizador dono do evento |
 
 O organizador cria o evento em `Criar evento`, na área dele. O evento nasce rascunho e só aparece na vitrine depois de `Publicar`, na página de gestão. Datas são lidas e mostradas no horário de Brasília (`-03:00`); o preço é digitado em reais (`100`, `100,00` ou `1.234,56`).
+
+O participante compra na página pública do evento, informando o número do cartão (16 dígitos), e acompanha o ingresso em `Meus ingressos`. O ingresso nasce `pendente` e muda quando o gateway responde. O pagamento é simulado, sem nenhuma chave real, e o final do cartão decide o desfecho:
+
+| Final do cartão | Exemplo | Resultado | Tempo de resposta |
+|---|---|---|---|
+| `0001` | `4000000000000001` | Aprovado | Entre 2 e 5 segundos |
+| `0002` | `4000000000000002` | Recusado | Entre 2 e 5 segundos |
+| `0003` | `4000000000000003` | Aprovado | Entre 30 e 40 segundos |
+| `0004` | `4000000000000004` | Recusado | Entre 30 e 40 segundos |
+| Qualquer outro | `4000000000001234` | Recusado | Entre 2 e 5 segundos |
 
 ## Credenciais
 
@@ -74,4 +85,28 @@ TypeScript em Node.js, porque Node é o único runtime garantido na máquina de 
 
 O status do evento é uma coluna só (`DRAFT`, `PUBLISHED` ou `CANCELLED`), de modo que "à venda" é simplesmente `PUBLISHED` e não existe evento publicado e cancelado ao mesmo tempo. Evento de outro organizador responde `404`, igual a evento inexistente: um `403` confirmaria que o id existe. Edição e publicação rodam em transação com a linha do evento travada, a mesma trava que a compra e o cancelamento vão usar. O banco recusa lotação menor que 1 e preço menor ou igual a zero por `CHECK`, mesmo que a validação da aplicação falhe.
 
-As demais decisões (lotação sob concorrência, resposta assíncrona do gateway e isolamento da avaliação) serão descritas aqui conforme as features forem entregues.
+### Lotação sob compras simultâneas (R07)
+
+Toda compra, de qualquer canal, passa por uma função só (`purchaseTicket`), que roda em uma transação: trava a linha do evento com `SELECT ... FOR UPDATE`, confere se o evento está publicado, conta as vagas ocupadas e só então insere o ingresso, já pendente. A trava faz as compras do mesmo evento passarem uma por vez, então a contagem lida continua verdadeira até o `COMMIT`; compras de eventos diferentes não se esperam. A edição de lotação e a entrega da resposta do gateway usam a mesma trava, e o cancelamento também vai usar: há uma única regra de exclusão para tudo que mexe em vaga.
+
+As vagas ocupadas são sempre contadas dos ingressos (pendentes mais confirmados), em um único lugar do código. Não existe contador guardado no evento, que poderia divergir dos ingressos.
+
+Alternativas descartadas: contador desnormalizado com `UPDATE ... WHERE vendidos < lotacao` (rápido, mas é um segundo número para manter igual aos ingressos em toda transição de status); isolamento `SERIALIZABLE` (exige repetir transações abortadas e transforma rajada em erro); mutex em memória (não protege as outras escritas nem mais de um processo).
+
+Sob rajada a resposta é só compra aceita ou `Ingressos esgotados`: o pool tem 20 conexões e uma transação espera até 15 segundos por uma, muito mais que a fila de uma rajada. O teste automatizado dispara 30 compras simultâneas em um evento de lotação 5 contra o Postgres real e exige exatamente 5 ingressos e 25 recusas, sem nenhum erro, 20 vezes seguidas, cada uma em um evento novo; outro teste mistura compras e edições de lotação.
+
+### Resposta assíncrona do gateway
+
+A compra responde sem esperar o gateway: na mesma transação que cria o ingresso, o gateway simulado grava uma cobrança em uma tabela própria (`simulated_gateway_charges`), com o desfecho e o horário em que a resposta é devida. Um worker no processo da aplicação consulta as cobranças vencidas a cada 250 ms e entrega cada uma em transação própria: reserva a cobrança com `FOR UPDATE SKIP LOCKED`, trava o evento, muda o ingresso e marca a cobrança como entregue.
+
+Como a cobrança está no banco, e não em um `setTimeout`, um ingresso pendente sobrevive ao reinício da aplicação: ao voltar, o worker entrega o que venceu enquanto ela esteve fora. Sem isso, o ingresso ficaria pendente, ocupando vaga, para sempre.
+
+A resposta só muda um ingresso que ainda esteja pendente (`UPDATE ... WHERE status = 'PENDING'`). Se o evento foi cancelado antes, o ingresso continua cancelado ou estornado, e a cobrança é marcada como entregue do mesmo jeito. Toda mudança de status de ingresso está em um arquivo (`src/features/compra/transitions.ts`) e é condicional ao status de origem.
+
+O atraso é sorteado com folga dentro da faixa do brief (2 a 4 segundos para as respostas rápidas, 31 a 38 para as lentas), para que o tempo medido de ponta a ponta, somados o intervalo do worker e o processamento, fique dentro de 2 a 5 e de 30 a 40 segundos. O modo padrão segue essa tabela; `GATEWAY_DELAY_SCALE` e `GATEWAY_POLL_MS` existem para encurtar a espera em testes e não são definidas no `compose.yaml`.
+
+O ingresso não tem coluna de gateway, e o número do cartão não é gravado em lugar nenhum, nem no log: ele só é lido em memória, para validar os 16 dígitos e decidir o desfecho. Trocar o simulado por um gateway real é implementar a interface `PaymentGateway`.
+
+O código do ingresso tem 8 caracteres de um alfabeto sem `I`, `O`, `0` e `1`, com restrição única no banco; em caso de colisão, a compra inteira é repetida com outro código.
+
+As demais decisões (isolamento da avaliação) serão descritas aqui conforme as features forem entregues.

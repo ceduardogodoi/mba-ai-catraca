@@ -27,6 +27,15 @@ Em uma worktree, defina outra porta para não colidir com o produto de outra pas
 
 Um trabalho só está pronto quando `npm run gates` passa.
 
+### Variáveis de ambiente do gateway
+
+| Variável | Padrão | O que faz |
+|---|---|---|
+| `GATEWAY_DELAY_SCALE` | `1` | Multiplica o atraso sorteado do gateway simulado. `1` segue a tabela do brief; `0` deixa a resposta devida na hora |
+| `GATEWAY_POLL_MS` | `250` | Intervalo, em milissegundos, do worker que entrega as respostas do gateway |
+
+O `compose.yaml` não define nenhuma das duas, e não deve definir: o modo padrão segue a tabela do brief (regra 7 de domínio). Os testes não dependem delas: usam `instantGateway()` e `settleGateway()` (`src/test/tickets.ts`).
+
 ## Stack
 
 - TypeScript em Node.js 24, módulos ES. Imports relativos levam a extensão `.js`, mesmo apontando para arquivos `.ts` ou `.tsx`.
@@ -87,6 +96,30 @@ scripts/           gates, criação de migração e conferência do arquivo de e
 12. Ação de uma seção segue enviar, redirecionar, ler: a rota `POST` passa por `requireOwnedEvent`, faz a ação e responde `303` para `/organizador/eventos/:id` com o resultado na query string; a seção lê `query` e mostra a mensagem.
 13. Id recebido de fora (rota, formulário, API) passa por `isSafeId` (`src/shared/ids.ts`) antes de ir a uma consulta. O que não passa é tratado como inexistente: nunca `500`.
 14. Dinheiro e datas só são convertidos e formatados por `src/shared/money.ts` e `src/shared/datetime.ts` (fuso fixo `-03:00`, sem `Intl`).
+
+### O que F03 provê
+
+Tudo em `src/features/compra/`, salvo indicação. A referência completa é a [spec da F03](docs/features/F03-compra-e-vagas/spec.md).
+
+| Precisa de | Use | Arquivo |
+|---|---|---|
+| Criar um ingresso, em qualquer canal | `purchaseTicket(db, gateway, input)`. É a única porta: devolve o ingresso ou `invalid_card`, `event_not_available`, `sold_out`, nessa ordem de verificação | `purchase.ts` |
+| Validar o cartão | `isValidCardNumber(text)` | `purchase.ts` |
+| Vagas disponíveis (R05) | `availableSeats(db, event)` e `availableSeatsByEvent(db, events)` | `seats.ts` |
+| Vagas ocupadas | `countOccupiedSeats(db, eventId)` e `countOccupiedSeatsByEvent(db, eventIds)` | `src/features/eventos/occupancy.ts` |
+| Ler ingressos | `findTicketById`, `findTicketByCode` (normaliza o código), `listTicketsByBuyer`, `normalizeTicketCode` | `tickets.ts` |
+| Rótulo e valor de status | `TICKET_STATUS_LABELS` (interface) e `toApiStatus(status)` (API) | `tickets.ts` |
+| Mudar status de ingresso | `applyGatewayResponse(tx, ticketId, outcome)` e `refundAndCancelTickets(tx, eventId)`, sempre depois de `lockEvent` na mesma transação | `transitions.ts` |
+| O gateway em uma rota | `c.var.gateway` (`PaymentGateway`) | `gateway.ts` |
+| Entregar respostas do gateway | `processDueCharges(db)`; o worker (`startGatewayWorker`) só é iniciado em `src/server.ts`, nunca por `createApp` | `gateway.ts` |
+
+Apoio aos testes, em `src/test/tickets.ts`:
+
+- `createTestTicket(db, { eventId, status?, channel?, buyerUserId?, pricePaidCents?, checkedIn? })` cria um ingresso direto no banco, sem cobrança. O padrão é `CONFIRMED`, canal `WEB` e o preço do evento.
+- `instantGateway()` é o gateway simulado com atraso zero, para `createApp({ db, gateway })`.
+- `settleGateway(db, { eventId })` entrega na hora as cobranças pendentes do evento, vencidas ou não. Passe sempre o `eventId` do seu teste: os arquivos de teste rodam em paralelo no mesmo banco, e a chamada sem `eventId` resolve também os ingressos que outro teste espera encontrar pendentes. Pelo mesmo motivo, nenhum teste inicia o worker sem restringi-lo a um evento (`startGatewayWorker(db, { eventId })`).
+
+Nenhum dado de cartão vai para o banco nem para o log: o número só é lido em memória, para validar e para decidir o desfecho.
 
 ### Git
 
