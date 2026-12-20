@@ -90,7 +90,7 @@ function requireRole(role: CurrentUser["role"]) {
       return c.redirect(loginRedirectPath(c), 302);
     }
     if (user.role !== role) {
-      return c.html(accessDeniedPage(), 403);
+      return c.html(accessDeniedPage(user), 403);
     }
     await next();
   });
