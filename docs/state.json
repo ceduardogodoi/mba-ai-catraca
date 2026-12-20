@@ -1,0 +1,72 @@
+{
+  "projeto": "catraca",
+  "prd": "docs/PRD.md",
+  "atualizadoEm": "2026-12-20",
+  "statusPossiveis": [
+    "pendente",
+    "especificada",
+    "em_implementacao",
+    "em_avaliacao",
+    "em_correcao",
+    "concluida"
+  ],
+  "harness": { "wave": 0, "status": "concluida" },
+  "features": [
+    {
+      "id": "F01",
+      "nome": "Contas e acesso",
+      "wave": 1,
+      "status": "pendente",
+      "pasta": "docs/features/F01-contas-e-acesso",
+      "relatorio": null
+    },
+    {
+      "id": "F02",
+      "nome": "Eventos",
+      "wave": 2,
+      "status": "pendente",
+      "pasta": "docs/features/F02-eventos",
+      "relatorio": null
+    },
+    {
+      "id": "F03",
+      "nome": "Compra e vagas",
+      "wave": 3,
+      "status": "pendente",
+      "pasta": "docs/features/F03-compra-e-vagas",
+      "relatorio": null
+    },
+    {
+      "id": "F04",
+      "nome": "API de parceiros",
+      "wave": 4,
+      "status": "pendente",
+      "pasta": "docs/features/F04-api-de-parceiros",
+      "relatorio": null
+    },
+    {
+      "id": "F05",
+      "nome": "Check-in",
+      "wave": 4,
+      "status": "pendente",
+      "pasta": "docs/features/F05-check-in",
+      "relatorio": null
+    },
+    {
+      "id": "F06",
+      "nome": "Painel",
+      "wave": 4,
+      "status": "pendente",
+      "pasta": "docs/features/F06-painel",
+      "relatorio": null
+    },
+    {
+      "id": "F07",
+      "nome": "Cancelamento",
+      "wave": 5,
+      "status": "pendente",
+      "pasta": "docs/features/F07-cancelamento",
+      "relatorio": null
+    }
+  ]
+}

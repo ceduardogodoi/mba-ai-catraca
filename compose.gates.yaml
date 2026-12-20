@@ -1,0 +1,28 @@
+# Ambiente descartável dos gates. Use `npm run gates`, que sobe, roda e derruba.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: catraca
+      POSTGRES_PASSWORD: catraca
+      POSTGRES_DB: catraca_test
+    command: ["postgres", "-c", "max_connections=200", "-c", "fsync=off"]
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catraca -d catraca_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  gates:
+    build:
+      context: .
+      target: dev
+    init: true
+    environment:
+      DATABASE_URL: postgres://catraca:catraca@db:5432/catraca_test
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["npm", "run", "gates:inner"]
