@@ -35,7 +35,7 @@
       "id": "F03",
       "nome": "Compra e vagas",
       "wave": 3,
-      "status": "pendente",
+      "status": "especificada",
       "pasta": "docs/features/F03-compra-e-vagas",
       "relatorio": null
     },
