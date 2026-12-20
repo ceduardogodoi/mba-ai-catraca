@@ -1,0 +1,127 @@
+# AGENTS.md
+
+Porta de entrada dos agentes no projeto Catraca: venda de ingressos para eventos pequenos, construída por agentes a partir de um PRD.
+
+Leia primeiro o [PRD](docs/PRD.md). Ele traz o brief completo (regras R01 a R13, gateway simulado e contrato da API de parceiros), as features, as dependências e os critérios de aceite.
+
+## Comandos
+
+A máquina só precisa de Docker, Git e Node.js LTS. Nenhum comando abaixo exige `npm install` antes.
+
+| Comando | O que faz |
+|---|---|
+| `npm run up` | Sobe banco e aplicação, aplica migrações e seed, e só retorna com o produto respondendo |
+| `npm run down` | Derruba tudo que a subida iniciou, inclusive o volume do banco |
+| `npm run gates` | Roda tipos, lint, conferência do arquivo de estado e testes em containers descartáveis |
+| `npm run test:docker -- <filtro>` | Roda só os testes; os argumentos vão para o Vitest (ex.: `src/features/eventos`) |
+| `npm run migrate:new -- <nome>` | Cria a migração do Prisma para as mudanças em `prisma/models/` (ex.: `f02_eventos`) |
+| `npm run logs` | Acompanha o log da aplicação |
+| `npm run format` | Formata e aplica correções seguras do lint (exige `npm install`) |
+| `npm run generate` | Gera o cliente Prisma para o editor e o `tsc` locais (exige `npm install`) |
+
+O produto responde em `http://localhost:3210`. A API de parceiros fica na mesma origem, em `/api/partner`.
+
+Em uma worktree, defina outra porta para não colidir com o produto de outra pasta: `CATRACA_PORT=3211 npm run up`. O Compose usa o nome da pasta como nome do projeto, então cada worktree tem os próprios containers, e os gates nunca abrem porta na máquina.
+
+Um trabalho só está pronto quando `npm run gates` passa.
+
+## Stack
+
+- TypeScript em Node.js 24, módulos ES. Imports relativos levam a extensão `.js`, mesmo apontando para arquivos `.ts` ou `.tsx`.
+- Hono com páginas renderizadas no servidor em JSX (`hono/jsx`). Não há JavaScript no navegador: formulários HTML e recarregar a página.
+- PostgreSQL 17 com Prisma 7: schema, migrações (Prisma Migrate) e consultas. A versão é fixada em 7.10.1; a tag `latest` do npm aponta para a 8, ainda em release candidate, com outra API.
+- O cliente Prisma é gerado em `src/generated/prisma/`, fora do git. Importe de `../generated/prisma/client.js` e crie o cliente só por `createDb` (`src/db/prisma.ts`).
+- Vitest para os testes; Biome para lint e formatação.
+- Docker Compose: `compose.yaml` é o produto, `compose.gates.yaml` é o ambiente dos gates.
+
+Antes de usar uma API de biblioteca que não esteja em uso no código, consulte a documentação atual: as versões instaladas são recentes.
+
+## Estrutura do código
+
+```
+src/
+  server.ts        entrada: migrações, seed e servidor HTTP
+  app.tsx          monta a aplicação e as rotas de cada feature
+  config.ts        variáveis de ambiente
+  db/              cliente Prisma
+  generated/       cliente Prisma gerado (não versionado)
+  seed/            lista de seeders
+  shared/          o que mais de uma feature usa (layout, formatação)
+  features/<nome>/ código de uma feature: rotas, páginas, serviços e testes
+  test/            apoio aos testes
+prisma/
+  schema.prisma    gerador e datasource, sem modelos
+  models/          modelos, um arquivo por feature
+  migrations/      migrações criadas pelo Prisma Migrate
+prisma.config.ts   configuração da CLI do Prisma
+scripts/           gates, criação de migração e conferência do arquivo de estado
+```
+
+## Regras do projeto
+
+### Domínio
+
+1. **Vagas têm dono único.** Só a feature F03 calcula vagas ocupadas e disponíveis. Nenhuma outra feature refaz essa conta: usa a função que F03 provê.
+2. **Status do ingresso tem dono único.** Toda mudança de status passa pelas transições de F03, que são condicionais ao status atual. Nunca faça `UPDATE` de status por fora.
+3. **Toda escrita que mexe em vaga trava o evento.** Compra, resposta do gateway, edição de lotação e cancelamento rodam em `db.$transaction(async (tx) => ...)`, com a linha do evento travada antes de ler ou escrever. O Prisma 7 não tem API de trava de linha: use ``tx.$queryRaw`SELECT ... FOR UPDATE` `` dentro da transação, e só `tx` (nunca `db`) até o fim dela.
+4. **Toda rota da área de organizador passa pela guarda de dono do evento.** Evento de outro organizador responde igual a evento inexistente, na leitura e nas ações.
+5. **Textos do brief são literais.** Mensagens de check-in, `Ingressos esgotados`, códigos de erro e campos da API são copiados do PRD, com acentos e caixa.
+6. **Dinheiro é inteiro em centavos** no banco e na API. A interface formata em reais (`R$ 0,00`).
+7. **O modo padrão segue a tabela do gateway.** Atraso menor só por variável de ambiente, usada nos testes.
+
+### Código
+
+1. Cada feature fica em `src/features/<nome>/` e só importa de outra feature o que o PRD lista como provido por ela.
+2. Em arquivos compartilhados (`src/app.tsx`, `src/seed/index.ts`), acrescente uma linha e não reorganize o resto: outras branches mexem no mesmo lugar.
+3. Os modelos de cada feature ficam no arquivo dela, `prisma/models/fNN_nome.prisma`. Migrações são criadas com `npm run migrate:new -- fNN_descricao`, nunca escritas do zero, e revisadas antes do commit. Uma migração que já está na `main` nunca é editada: crie outra.
+4. SQL cru (`$queryRaw`, `$executeRaw`) só onde o Prisma não cobre, como a trava de linha, e sempre com parâmetros do template, nunca concatenando texto.
+5. Seeders são idempotentes: rodar de novo não pode dar erro nem duplicar dados.
+6. Testes de regra de negócio usam o Postgres de verdade, nunca mock de banco. Cada teste cria os próprios dados, com identificadores únicos, e não depende de tabela vazia.
+7. Teste de concorrência repete o cenário várias vezes, cada vez em dados novos. Passar uma vez não prova nada.
+8. Não adicione dependência sem necessidade clara e sem registrar o motivo na spec da feature.
+
+### Git
+
+1. Commits pequenos e lógicos, em português, no formato `tipo: descrição` (`feat`, `fix`, `test`, `docs`, `chore`, `refactor`).
+2. Cada feature é desenvolvida em uma branch `feat/FNN-nome` e entra na `main` por PR, com merge commit. Sem squash e sem rebase depois de aberto o PR.
+3. O arquivo `DESAFIO.md` é local e nunca é commitado.
+
+## Ciclo de uma feature
+
+1. **Especificar.** `spec.md`, `plano.md` e `contrato.md` na pasta da feature, a partir dos modelos em `docs/modelos/`.
+2. **Implementar.** Um agente implementador segue o plano na branch da feature, até os gates passarem.
+3. **Avaliar.** Um agente avaliador, de contexto vazio, exercita o contrato e escreve um relatório.
+4. **Corrigir.** Item reprovado volta ao implementador e passa por nova avaliação, com relatório novo.
+5. **Registrar.** `docs/state.json` recebe o status e o caminho do relatório mais recente.
+
+### Regras da avaliação
+
+- Quem implementou não avalia. O avaliador é uma sessão nova ou um subagente novo, sem o contexto do implementador, e recebe apenas este arquivo, o PRD e o contrato da feature.
+- O avaliador sobe o ambiente e exercita cada item do contrato de verdade. Ler o código não é evidência.
+- O avaliador não altera código, testes, spec nem contrato. Ele só escreve o relatório.
+- Cada avaliação gera um arquivo novo em `docs/features/FNN-nome/avaliacoes/AAAA-MM-DD-NN.md`, a partir de `docs/modelos/relatorio.md`.
+- O relatório é commitado sozinho, depois do commit avaliado, e **nunca mais é alterado**: nem para corrigir erro de digitação. Corrigiu algo? Nova avaliação, novo arquivo.
+
+## Mapa dos artefatos
+
+| Artefato | Caminho |
+|---|---|
+| PRD | `docs/PRD.md` |
+| Arquivo de estado | `docs/state.json` |
+| Pasta de cada feature | `docs/features/FNN-nome/` |
+| Spec, plano e contrato | `spec.md`, `plano.md` e `contrato.md` na pasta da feature |
+| Relatórios de avaliação | `avaliacoes/` na pasta da feature |
+| Modelos de artefato | `docs/modelos/` |
+| Pesquisa inicial | `docs/research/RESEARCH.md` |
+
+| ID | Feature | Wave | Pasta |
+|---|---|---|---|
+| F01 | Contas e acesso | 1 | `docs/features/F01-contas-e-acesso/` |
+| F02 | Eventos | 2 | `docs/features/F02-eventos/` |
+| F03 | Compra e vagas | 3 | `docs/features/F03-compra-e-vagas/` |
+| F04 | API de parceiros | 4 | `docs/features/F04-api-de-parceiros/` |
+| F05 | Check-in | 4 | `docs/features/F05-check-in/` |
+| F06 | Painel | 4 | `docs/features/F06-painel/` |
+| F07 | Cancelamento | 5 | `docs/features/F07-cancelamento/` |
+
+O status atual de cada feature está em `docs/state.json`. Os valores possíveis são `pendente`, `especificada`, `em_implementacao`, `em_avaliacao`, `em_correcao` e `concluida`.
