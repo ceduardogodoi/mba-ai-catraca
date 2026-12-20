@@ -136,7 +136,7 @@ Os nomes dos campos dos formulários são os da tabela (`name`, `email`, `passwo
 
 ## Regras e casos de borda
 
-- **`next` só aceita caminho local**: começa com `/` e não com `//`. Fora disso é ignorado, para não virar redirecionamento aberto.
+- **`next` só aceita caminho local**: começa com `/`, não começa com `//`, e não contém barra invertida nem caractere de controle (TAB, CR, LF, NUL e os demais abaixo de U+0020, mais U+007F), nem depois de decodificado da URL. Fora disso é ignorado e o destino passa a ser o padrão do papel, para não virar redirecionamento aberto: navegadores descartam TAB, CR e LF ao interpretar uma URL, então `/<TAB>/example.com` vira `//example.com`. Um `next` inválido nunca causa erro: o login acontece normalmente.
 - **Mesma resposta para e-mail desconhecido e senha errada**: mesmo status, mesmo corpo. Quando o e-mail não existe, o serviço ainda calcula um hash, para o tempo de resposta não denunciar a diferença.
 - **Cadastro com e-mail duplicado em corrida**: a restrição única do banco decide; o erro de violação vira a mensagem de e-mail já cadastrado, não um `500`.
 - **Sessão expirada ou token desconhecido**: tratada como visitante.

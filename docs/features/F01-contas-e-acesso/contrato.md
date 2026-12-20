@@ -123,8 +123,18 @@ Use um e-mail novo a cada cadastro (por exemplo, com `$(date +%s)` no nome), par
 
 ### I-10: redirecionamento após o login só para caminho local
 
-- **Passos:** `POST "$WEB/entrar?next=https://example.com"` e depois `POST "$WEB/entrar?next=//example.com"`, ambos com as credenciais do participante da seed. Repita com `next=/organizador` usando o organizador A.
-- **Esperado:** os dois primeiros respondem `303` com `Location: /`. O terceiro responde `303` com `Location: /organizador`.
+- **Passos:**
+  1. `POST "$WEB/entrar?next=https://example.com"` e depois `POST "$WEB/entrar?next=//example.com"`, ambos com as credenciais do participante da seed.
+  2. Repita com `next=/organizador` usando o organizador A.
+  3. Com o participante da seed, envie o login com cada um destes valores de `next`, guardando status, cabeçalho `Location` (confira os bytes com `od -c`) e a contagem de `sql "SELECT count(*) FROM sessions"` antes e depois de cada um: `/%09/example.com`, `/%0a/example.com`, `/%0d/example.com`, `/%0d%0aSet-Cookie:x=1`, `/%00/example.com` e `/%5Cexample.com`.
+  4. Repita o primeiro valor do passo 3 enviando `next` como campo do formulário, em vez da query string.
+  5. `docker compose logs app | grep -ci "error"`.
+- **Esperado:**
+  1. Os dois respondem `303` com `Location: /`.
+  2. `303` com `Location: /organizador`.
+  3. Todos respondem `303` com `Location: /` exato, sem nenhum outro byte, e cada login cria exatamente uma sessão. Nenhum responde `500`.
+  4. `303` com `Location: /`.
+  5. `0`.
 
 ## Mapeamento de critérios
 
