@@ -186,7 +186,7 @@ Pontos que o brief deixa em aberto, decididos aqui.
 
 Decisões técnicas já fechadas, detalhadas nas specs:
 
-- TypeScript em Node.js, PostgreSQL, páginas renderizadas no servidor, Docker Compose.
+- TypeScript em Node.js, PostgreSQL com Prisma, páginas renderizadas no servidor, Docker Compose.
 - R07 por trava na linha do evento em toda escrita que mexe em vaga.
 - Gateway com agendamento persistido no banco e um worker, com transição condicional ao status pendente.
 
