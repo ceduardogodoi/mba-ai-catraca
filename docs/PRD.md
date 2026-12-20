@@ -245,7 +245,8 @@ Ciclo de vida do evento do lado do organizador e a vitrine pública.
 - Vitrine com os eventos à venda e página pública do evento, com um espaço reservado para a compra (F03).
 - Consulta única de "eventos à venda" (publicados e não cancelados).
 - Tratamento do evento cancelado: fora da vitrine, sem edição e sem publicação.
-- Ponto de validação de lotação mínima na edição, que F03 liga às vagas ocupadas.
+- Trava da linha do evento, para qualquer escrita em transação que mexa em vaga.
+- Ponto de validação de lotação mínima na edição: uma função de vagas ocupadas que devolve zero e que F03 preenche.
 
 **Consome**
 
@@ -259,8 +260,7 @@ Núcleo de venda: ingresso, vagas, gateway e a compra pela vitrine.
 
 - Ingresso com id, código único, evento, canal de venda (vitrine ou API), comprador (conta, quando houver, e e-mail), status, valor pago em centavos e marca de check-in.
 - Serviço único de compra, usado por qualquer canal: valida o cartão, verifica se o evento está à venda, garante a vaga de forma atômica e cria o ingresso pendente. Devolve o ingresso ou um dos erros `cartão inválido`, `evento indisponível`, `esgotado`.
-- Cálculo único de vagas ocupadas e disponíveis (R05), zero em evento cancelado.
-- Trava por evento para qualquer escrita que mexa em vaga, disponível às outras features.
+- Cálculo único de vagas ocupadas e disponíveis (R05), zero em evento cancelado. A contagem de ocupadas preenche a função que F02 deixou pronta.
 - Gateway simulado atrás de uma interface, com resposta assíncrona e atraso configurável para testes.
 - Transições de status do ingresso, todas condicionais ao status atual.
 - Compra na página pública do evento, com `Ingressos esgotados` quando não há vaga.
@@ -270,7 +270,7 @@ Núcleo de venda: ingresso, vagas, gateway e a compra pela vitrine.
 **Consome**
 
 - F01: participante logado e guarda de participante.
-- F02: evento, consulta de eventos à venda, página pública do evento e ponto de validação da edição.
+- F02: evento, consulta de eventos à venda, trava do evento, página pública do evento e ponto de validação da edição.
 
 ### F04: API de parceiros
 
@@ -325,8 +325,8 @@ A ação de cancelar e o seu efeito sobre os ingressos.
 
 **Consome**
 
-- F02: status do evento, guarda de dono, página de gestão e o tratamento do evento cancelado.
-- F03: trava por evento, transições de status, cálculo de vagas e "Meus ingressos".
+- F02: status do evento, trava do evento, guarda de dono, página de gestão e o tratamento do evento cancelado.
+- F03: transições de status, cálculo de vagas e "Meus ingressos".
 - F04: listagem, compra e consulta de ingresso pela API.
 - F05: check-in.
 - F06: painel.
