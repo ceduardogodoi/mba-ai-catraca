@@ -35,6 +35,7 @@ As contas da seed chegam com a feature F01 e a chave de parceiro com a F04. Esta
 
 | Artefato | Caminho |
 |---|---|
+| Enunciado do desafio | [`DESAFIO.md`](DESAFIO.md) |
 | PRD | [`docs/PRD.md`](docs/PRD.md) |
 | Arquivo de estado | [`docs/state.json`](docs/state.json) |
 | Porta de entrada dos agentes | [`AGENTS.md`](AGENTS.md) |

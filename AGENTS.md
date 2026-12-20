@@ -4,6 +4,8 @@ Porta de entrada dos agentes no projeto Catraca: venda de ingressos para eventos
 
 Leia primeiro o [PRD](docs/PRD.md). Ele traz o brief completo (regras R01 a R13, gateway simulado e contrato da API de parceiros), as features, as dependências e os critérios de aceite.
 
+O [DESAFIO.md](DESAFIO.md) é o enunciado de origem. Você trabalha pelo PRD; consulte o enunciado para o Fluxo do avaliador (os 18 passos da cobrança final) e para tirar dúvida de interpretação. Se o PRD divergir do enunciado, o erro é do PRD: aponte, não escolha um dos dois por conta própria.
+
 ## Comandos
 
 A máquina só precisa de Docker, Git e Node.js LTS. Nenhum comando abaixo exige `npm install` antes.
@@ -84,7 +86,7 @@ scripts/           gates, criação de migração e conferência do arquivo de e
 
 1. Commits pequenos e lógicos, em português, no formato `tipo: descrição` (`feat`, `fix`, `test`, `docs`, `chore`, `refactor`).
 2. Cada feature é desenvolvida em uma branch `feat/FNN-nome` e entra na `main` por PR, com merge commit. Sem squash e sem rebase depois de aberto o PR.
-3. O arquivo `DESAFIO.md` é local e nunca é commitado.
+3. O arquivo `DESAFIO.md` é o enunciado original e nunca é editado.
 
 ## Ciclo de uma feature
 
@@ -106,6 +108,7 @@ scripts/           gates, criação de migração e conferência do arquivo de e
 
 | Artefato | Caminho |
 |---|---|
+| Enunciado do desafio | `DESAFIO.md` |
 | PRD | `docs/PRD.md` |
 | Arquivo de estado | `docs/state.json` |
 | Pasta de cada feature | `docs/features/FNN-nome/` |

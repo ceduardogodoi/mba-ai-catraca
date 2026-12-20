@@ -2,7 +2,7 @@
 
 Venda de ingressos para eventos pequenos: shows em bar, workshops, meetups.
 
-Este documento é a fonte de verdade do produto para os agentes. Ele carrega o brief inteiro (seção 2), porque o enunciado original não está no repositório. Specs, planos e contratos de cada feature derivam daqui e ficam em `docs/features/`.
+Este documento é a fonte de verdade do produto para os agentes. Ele carrega o brief inteiro (seção 2), copiado do enunciado em [`DESAFIO.md`](../DESAFIO.md), que é a origem e não é editado. Se os dois divergirem, o erro é deste PRD. Specs, planos e contratos de cada feature derivam daqui e ficam em `docs/features/`.
 
 | | |
 |---|---|

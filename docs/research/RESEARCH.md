@@ -1,6 +1,6 @@
 # Research: desafio Catraca
 
-Fase 0 (somente pesquisa). Fonte única: o enunciado `DESAFIO.md`, mantido só localmente e fora do controle de versão. Por isso o PRD precisa carregar o brief inteiro (regras R01 a R13, gateway e contrato da API): agentes em worktrees e clones não enxergam o enunciado.
+Fase 0 (somente pesquisa). Fonte única: o enunciado [`DESAFIO.md`](../../DESAFIO.md), na raiz do repositório.
 
 As decisões já tomadas estão na seção 13; o restante das seções 6 a 9 vira decisão no PRD e nas specs.
 
@@ -304,7 +304,7 @@ A página de gestão é o ponto quente de conflito (check-in, cancelamento e pai
 AGENTS.md
 CLAUDE.md                  aponta para AGENTS.md
 README.md
-DESAFIO.md                 só local, ignorado pelo git
+DESAFIO.md                 enunciado original
 docs/
   PRD.md
   state.json
@@ -326,7 +326,7 @@ scripts/                   fluxo do avaliador e rajada do passo 15
 
 Commits pequenos e lógicos, para revisão a cada passo:
 
-1. Research (o enunciado fica fora do repositório).
+1. Enunciado e research.
 2. PRD.
 3. Fundação: scaffold, Compose, comandos, gates, `AGENTS.md`, `CLAUDE.md`, arquivo de estado.
 4. Por feature das waves 1 a 3: spec + plano + contrato; implementação em etapas; relatório de avaliação; atualização do estado.
@@ -348,6 +348,6 @@ Confirmadas em 2026-12-20:
 | Repositório | `mba-ai-catraca`, público no GitHub |
 | Merge dos PRs | Merge commit, sem squash |
 | Idioma dos artefatos | Português do Brasil |
-| Enunciado | `DESAFIO.md` fica só local, fora do controle de versão |
+| Enunciado | `DESAFIO.md` versionado na raiz, sem edição (decisão revista no mesmo dia; antes ficaria só local) |
 
 Em aberto para a spec da fundação: framework web, acesso ao banco e runner de testes.
