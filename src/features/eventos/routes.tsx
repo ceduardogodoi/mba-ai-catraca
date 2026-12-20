@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { AppEnv } from "../../shared/http.js";
+import { availableSeatsByEvent } from "../compra/seats.js";
 import { requireOrganizer } from "../contas/session.js";
 import {
   createEvent,
@@ -70,7 +71,11 @@ export function eventosRoutes(): Hono<AppEnv> {
   // Vitrine: aberta a todos.
   routes.get("/", async (c) => {
     const events = await listEventsOnSale(c.var.db);
-    return c.html(<ShowcasePage user={c.var.user} events={events} />);
+    // Uma consulta para a lista inteira; a conta de vagas é de F03.
+    const seats = await availableSeatsByEvent(c.var.db, events);
+    return c.html(
+      <ShowcasePage user={c.var.user} events={events} seats={seats} />,
+    );
   });
 
   // Página pública: só evento à venda. Rascunho e cancelado respondem igual a

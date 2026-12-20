@@ -27,11 +27,16 @@ export function eventNotFoundPage(user: CurrentUser | null) {
   );
 }
 
-/** Vitrine: os eventos à venda, com link para a página pública de cada um. */
+/**
+ * Vitrine: os eventos à venda, com link para a página pública de cada um. O
+ * evento sem vaga disponível (`seats`, de `availableSeatsByEvent`, F03) leva
+ * `Ingressos esgotados` ao lado do preço.
+ */
 export const ShowcasePage: FC<{
   user: CurrentUser | null;
   events: EventRecord[];
-}> = ({ user, events }) => (
+  seats?: Map<string, number>;
+}> = ({ user, events, seats }) => (
   <Layout title="Eventos" user={user}>
     <h1>Eventos</h1>
     {events.length === 0 ? (
@@ -43,7 +48,12 @@ export const ShowcasePage: FC<{
             <a href={`/eventos/${event.id}`}>{event.name}</a>
             <p>{formatDateTime(event.startsAt)}</p>
             <p>{event.venue}</p>
-            <p>{formatCents(event.priceCents)}</p>
+            <p>
+              {formatCents(event.priceCents)}
+              {seats?.get(event.id) === 0 && (
+                <strong> Ingressos esgotados</strong>
+              )}
+            </p>
           </li>
         ))}
       </ul>

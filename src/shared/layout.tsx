@@ -22,6 +22,9 @@ export const Layout: FC<LayoutProps> = ({ title, user, children }) => (
           {user === null && <a href="/entrar">Entrar</a>}
           {user === null && <a href="/cadastro">Criar conta</a>}
           {user !== null && <span>{user.name}</span>}
+          {user?.role === "PARTICIPANT" && (
+            <a href="/meus-ingressos">Meus ingressos</a>
+          )}
           {user?.role === "ORGANIZER" && (
             <a href="/organizador">Área do organizador</a>
           )}

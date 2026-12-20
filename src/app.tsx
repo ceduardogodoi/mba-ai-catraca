@@ -4,6 +4,7 @@ import {
   createSimulatedGateway,
   type PaymentGateway,
 } from "./features/compra/gateway.js";
+import { compraRoutes } from "./features/compra/routes.js";
 import { contasRoutes } from "./features/contas/routes.js";
 import { loadSession } from "./features/contas/session.js";
 import { eventosRoutes } from "./features/eventos/routes.js";
@@ -38,6 +39,7 @@ export function createApp({
   // Cada feature monta as próprias rotas aqui, em uma linha.
   app.route("/", contasRoutes());
   app.route("/", eventosRoutes());
+  app.route("/", compraRoutes());
 
   return app;
 }
