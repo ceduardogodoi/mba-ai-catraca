@@ -27,9 +27,9 @@
       "id": "F02",
       "nome": "Eventos",
       "wave": 2,
-      "status": "especificada",
+      "status": "concluida",
       "pasta": "docs/features/F02-eventos",
-      "relatorio": null
+      "relatorio": "docs/features/F02-eventos/avaliacoes/2026-12-20-01.md"
     },
     {
       "id": "F03",
