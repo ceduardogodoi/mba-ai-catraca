@@ -242,8 +242,8 @@ Framework web, ORM ou query builder e runner de testes ficam para a spec da fund
 | F03 | Compra e vagas (núcleo de compra, gateway, vitrine, "Meus ingressos") | R05, R06, R07, R08, R09 | F01, F02 |
 | F04 | API de parceiros | R02, R05, R06, R07 | F02, F03 |
 | F05 | Check-in | R10 | F02, F03 |
-| F06 | Cancelamento | R11, R05 | F02, F03 |
-| F07 | Painel | R12, R03 | F02, F03 |
+| F06 | Painel | R12, R03 | F02, F03 |
+| F07 | Cancelamento | R11, R05 | F02, F03, F04, F05, F06 |
 
 | Wave | Features | Modo |
 |---|---|---|
@@ -251,20 +251,20 @@ Framework web, ORM ou query builder e runner de testes ficam para a spec da fund
 | 1 | F01 | Sequencial |
 | 2 | F02 | Sequencial |
 | 3 | F03 | Sequencial |
-| 4 | F04, F05, F07 | **Paralela**, uma branch e um PR por feature |
-| 5 | F06 | Sequencial |
+| 4 | F04, F05, F06 | **Paralela**, uma branch e um PR por feature |
+| 5 | F07 | Sequencial |
 
-Com o cancelamento na wave 5, F06 passa a consumir também F04, F05 e F07, e os critérios cross-feature dessas arestas são verificados com o cancelamento real: compra pela API em evento cancelado, check-in em evento cancelado (R10 item 2) e painel após o cancelamento (R12 com R11).
+Com o cancelamento na wave 5, F07 passa a consumir também F04, F05 e F06, e os critérios cross-feature dessas arestas são verificados com o cancelamento real: compra pela API em evento cancelado, check-in em evento cancelado (R10 item 2) e painel após o cancelamento (R12 com R11).
 
 ### O que precisa existir antes da wave paralela
 
-Features da mesma wave não dependem umas das outras, e F05 e F07 são entregues antes de existir a ação de cancelar. Então o que as liga ao cancelamento nasce antes:
+Features da mesma wave não dependem umas das outras, e F05 e F06 são entregues antes de existir a ação de cancelar. Então o que as liga ao cancelamento nasce antes:
 
 - o status `cancelado` do evento e a função única de vagas disponíveis (zero em cancelado) nascem em F02 e F03;
 - a transição condicional do gateway nasce em F03;
-- F06 só fornece a ação de cancelar e a transição dos ingressos.
+- F07 só fornece a ação de cancelar e a transição dos ingressos.
 
-Na wave 4, F05 e F07 já tratam o evento cancelado, testado com um evento nesse estado inserido direto no banco. A avaliação de F06 confirma o comportamento com o cancelamento de verdade.
+Na wave 4, F05 e F06 já tratam o evento cancelado, testado com um evento nesse estado inserido direto no banco. A avaliação de F07 confirma o comportamento com o cancelamento de verdade.
 
 A página de gestão é o ponto quente de conflito (check-in, cancelamento e painel escrevem nela). Vale F02 deixá-la dividida em seções, uma por feature futura, em arquivos separados.
 
@@ -344,7 +344,7 @@ Confirmadas em 2026-12-20:
 | Tema | Decisão |
 |---|---|
 | Stack | A da seção 8: TypeScript em Node.js, PostgreSQL, páginas renderizadas no servidor, Docker Compose, comandos `npm run` |
-| Wave paralela | Três features (F04, F05, F07); o cancelamento (F06) vai sozinho na wave 5 |
+| Wave paralela | Três features (F04, F05, F06); o cancelamento (F07) vai sozinho na wave 5 |
 | Repositório | `mba-ai-catraca`, público no GitHub |
 | Merge dos PRs | Merge commit, sem squash |
 | Idioma dos artefatos | Português do Brasil |
