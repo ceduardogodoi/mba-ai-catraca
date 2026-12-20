@@ -11,8 +11,10 @@ import { runInGates } from "./compose-gates.mjs";
 
 const args = process.argv.slice(2);
 const onlyTests = args[0] === "--tests";
+// Só os testes: o relatório lista cada teste pelo nome, e não só os arquivos,
+// para que a saída mostre qual teste passou.
 const command = onlyTests
-  ? ["npx", "vitest", "run", ...args.slice(1)]
+  ? ["npx", "vitest", "run", "--reporter=verbose", ...args.slice(1)]
   : ["npm", "run", "gates:inner"];
 
 const status = runInGates(command);
