@@ -1,16 +1,25 @@
 import { Hono } from "hono";
 import type { Db } from "./db/prisma.js";
+import { loadSession } from "./features/contas/session.js";
+import type { AppEnv } from "./shared/http.js";
 import { Layout } from "./shared/layout.js";
 
 export type AppDeps = {
   db: Db;
 };
 
-export function createApp({ db }: AppDeps): Hono {
-  const app = new Hono();
+export function createApp({ db }: AppDeps): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+
+  // Toda rota recebe o banco em `c.var.db` e o usuário logado em `c.var.user`.
+  app.use(async (c, next) => {
+    c.set("db", db);
+    await next();
+  });
+  app.use(loadSession);
 
   app.get("/healthz", async (c) => {
-    await db.$queryRaw`SELECT 1`;
+    await c.var.db.$queryRaw`SELECT 1`;
     return c.json({ status: "ok" });
   });
 
