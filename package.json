@@ -1,0 +1,39 @@
+{
+  "name": "catraca",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "up": "docker compose up --build --detach --wait",
+    "down": "docker compose down --volumes --remove-orphans",
+    "gates": "node scripts/gates.mjs",
+    "test:docker": "node scripts/gates.mjs --tests",
+    "migrate:new": "node scripts/migrate-new.mjs",
+    "logs": "docker compose logs --follow app",
+    "generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "start": "prisma migrate deploy && node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome ci .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "check:state": "node scripts/check-state.mjs",
+    "gates:inner": "npm run typecheck && npm run lint && npm run check:state && npm run test"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "hono": "^5.0.3",
+    "prisma": "7.10.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,1 +1,10 @@
+# Enunciado do desafio: mantido só localmente
 DESAFIO.md
+
+node_modules/
+dist/
+src/generated/
+.env
+.env.*
+*.log
+.DS_Store
