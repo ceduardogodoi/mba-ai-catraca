@@ -27,7 +27,7 @@
       "id": "F02",
       "nome": "Eventos",
       "wave": 2,
-      "status": "pendente",
+      "status": "especificada",
       "pasta": "docs/features/F02-eventos",
       "relatorio": null
     },
