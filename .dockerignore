@@ -3,5 +3,4 @@ dist
 src/generated
 .git
 .claude
-DESAFIO.md
 *.log
