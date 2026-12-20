@@ -5,16 +5,20 @@ import { requireOrganizer } from "../contas/session.js";
 import {
   createEvent,
   type EventInput,
+  findEventOnSale,
   listEventsByOrganizer,
+  listEventsOnSale,
   publishEvent,
   updateEvent,
 } from "./events.js";
 import { eventNotFound, requireOwnedEvent } from "./ownership.js";
 import {
   type EventFormValues,
+  EventPublicPage,
   ManagementPage,
   NewEventPage,
   OrganizerHomePage,
+  ShowcasePage,
 } from "./pages.js";
 
 function text(value: unknown): string {
@@ -62,6 +66,29 @@ function queryOf<E extends AppEnv>(c: Context<E>): URLSearchParams {
 
 export function eventosRoutes(): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
+
+  // Vitrine: aberta a todos.
+  routes.get("/", async (c) => {
+    const events = await listEventsOnSale(c.var.db);
+    return c.html(<ShowcasePage user={c.var.user} events={events} />);
+  });
+
+  // Página pública: só evento à venda. Rascunho e cancelado respondem igual a
+  // evento inexistente.
+  routes.get("/eventos/:id", async (c) => {
+    const event = await findEventOnSale(c.var.db, c.req.param("id"));
+    if (!event) {
+      return eventNotFound(c);
+    }
+    return c.html(
+      <EventPublicPage
+        user={c.var.user}
+        event={event}
+        db={c.var.db}
+        query={queryOf(c)}
+      />,
+    );
+  });
 
   routes.get("/organizador", requireOrganizer, async (c) => {
     const user = c.var.user;

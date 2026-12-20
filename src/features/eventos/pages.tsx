@@ -13,6 +13,7 @@ import {
 import { CancelSection } from "./sections/cancel-section.js";
 import { CheckinSection } from "./sections/checkin-section.js";
 import { DashboardSection } from "./sections/dashboard-section.js";
+import { PurchaseSection } from "./sections/purchase-section.js";
 
 /**
  * Resposta a evento inexistente, de outro organizador ou fora da vitrine: só
@@ -25,6 +26,58 @@ export function eventNotFoundPage(user: CurrentUser | null) {
     </Layout>
   );
 }
+
+/** Vitrine: os eventos à venda, com link para a página pública de cada um. */
+export const ShowcasePage: FC<{
+  user: CurrentUser | null;
+  events: EventRecord[];
+}> = ({ user, events }) => (
+  <Layout title="Eventos" user={user}>
+    <h1>Eventos</h1>
+    {events.length === 0 ? (
+      <p>Nenhum evento disponível no momento.</p>
+    ) : (
+      <ul>
+        {events.map((event) => (
+          <li>
+            <a href={`/eventos/${event.id}`}>{event.name}</a>
+            <p>{formatDateTime(event.startsAt)}</p>
+            <p>{event.venue}</p>
+            <p>{formatCents(event.priceCents)}</p>
+          </li>
+        ))}
+      </ul>
+    )}
+  </Layout>
+);
+
+type EventPublicPageProps = {
+  user: CurrentUser | null;
+  event: EventRecord;
+  db: Db;
+  query: URLSearchParams;
+};
+
+/** Página pública de um evento à venda, com o espaço da compra (F03). */
+export const EventPublicPage: FC<EventPublicPageProps> = ({
+  user,
+  event,
+  db,
+  query,
+}) => (
+  <Layout title={event.name} user={user}>
+    <h1>{event.name}</h1>
+    <dl>
+      <dt>Data e hora de início</dt>
+      <dd>{formatDateTime(event.startsAt)}</dd>
+      <dt>Local</dt>
+      <dd>{event.venue}</dd>
+      <dt>Preço</dt>
+      <dd>{formatCents(event.priceCents)}</dd>
+    </dl>
+    <PurchaseSection event={event} db={db} user={user} query={query} />
+  </Layout>
+);
 
 /** Textos do formulário de evento, como foram digitados. */
 export type EventFormValues = Record<EventField, string>;

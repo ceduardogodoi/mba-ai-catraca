@@ -871,3 +871,188 @@ describe("acesso à área de organizador", () => {
     },
   );
 });
+
+describe("vitrine", () => {
+  it("mostra o título e é aberta a visitante, participante e organizador", async () => {
+    const participant = await account("PARTICIPANT");
+    const organizer = await account("ORGANIZER");
+    for (const cookie of [undefined, participant.cookie, organizer.cookie]) {
+      const res = await get("/", cookie);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("<h1>Eventos</h1>");
+    }
+  });
+
+  it("mostra só eventos publicados, com nome, link, data, local e preço", async () => {
+    const organizer = await account("ORGANIZER");
+    const published = await createTestEvent(db, {
+      organizerId: organizer.user.id,
+      priceCents: 10000,
+      startsAt: new Date("2099-12-06T00:00:00.000Z"),
+    });
+    const draft = await createTestEvent(db, {
+      organizerId: organizer.user.id,
+      status: "DRAFT",
+    });
+    const cancelled = await createTestEvent(db, {
+      organizerId: organizer.user.id,
+      status: "CANCELLED",
+    });
+
+    const body = await (await get("/")).text();
+
+    expect(body).toContain(
+      `<a href="/eventos/${published.id}">${published.name}</a>`,
+    );
+    const item = body.slice(body.indexOf(published.name));
+    const end = item.indexOf("</li>");
+    expect(item.slice(0, end)).toContain("05/12/2099 21:00");
+    expect(item.slice(0, end)).toContain(published.venue);
+    expect(item.slice(0, end)).toContain("R$ 100,00");
+    for (const hidden of [draft, cancelled]) {
+      expect(body).not.toContain(hidden.name);
+      expect(body).not.toContain(hidden.id);
+    }
+    expect(body).not.toContain("Nenhum evento disponível no momento.");
+  });
+
+  it("ordena por data de início", async () => {
+    const organizer = await account("ORGANIZER");
+    const late = await createTestEvent(db, {
+      organizerId: organizer.user.id,
+      startsAt: new Date(Date.now() + 20 * DAY),
+    });
+    const soon = await createTestEvent(db, {
+      organizerId: organizer.user.id,
+      startsAt: new Date(Date.now() + 10 * DAY),
+    });
+    const body = await (await get("/")).text();
+    expect(body.indexOf(soon.id)).toBeGreaterThan(-1);
+    expect(body.indexOf(soon.id)).toBeLessThan(body.indexOf(late.id));
+  });
+
+  it("acompanha publicação, edição e cancelamento", async () => {
+    const organizer = await account("ORGANIZER");
+    const form = fields();
+    const id = eventIdOf(
+      await post("/organizador/eventos", form, organizer.cookie),
+    );
+    expect(await (await get("/")).text()).not.toContain(form.name);
+
+    await post(`/organizador/eventos/${id}/publicar`, {}, organizer.cookie);
+    const published = await (await get("/")).text();
+    expect(published).toContain(`<a href="/eventos/${id}">${form.name}</a>`);
+    expect(published).toContain("R$ 100,00");
+
+    const renamed = `Renomeado ${newId("nome")}`;
+    const edit = await post(
+      `/organizador/eventos/${id}`,
+      fields({ name: renamed, capacity: "5", price: "80,00" }),
+      organizer.cookie,
+    );
+    expect(edit.status).toBe(303);
+    const edited = await (await get("/")).text();
+    expect(edited).toContain(`<a href="/eventos/${id}">${renamed}</a>`);
+    expect(edited).not.toContain(form.name);
+    const item = edited.slice(edited.indexOf(renamed));
+    expect(item.slice(0, item.indexOf("</li>"))).toContain("R$ 80,00");
+
+    await db.event.update({ where: { id }, data: { status: "CANCELLED" } });
+    const after = await (await get("/")).text();
+    expect(after).not.toContain(renamed);
+    expect(after).not.toContain(id);
+  });
+
+  it("exibe escapado o nome hostil de um evento publicado", async () => {
+    const organizer = await account("ORGANIZER");
+    const tag = newId("xss");
+    const event = await createTestEvent(db, {
+      organizerId: organizer.user.id,
+      name: `<script>alert("${tag}")</script>`,
+    });
+    for (const path of ["/", `/eventos/${event.id}`]) {
+      const body = await (await get(path)).text();
+      expect(body).toContain(escapeHtml(event.name));
+      expect(body).not.toContain(`<script>alert("${tag}")`);
+    }
+  });
+});
+
+describe("página pública do evento", () => {
+  it("mostra nome, data, local e preço do evento publicado, a qualquer um", async () => {
+    const organizer = await account("ORGANIZER");
+    const participant = await account("PARTICIPANT");
+    const event = await createTestEvent(db, {
+      organizerId: organizer.user.id,
+      priceCents: 123456,
+      startsAt: new Date("2099-12-06T00:00:00.000Z"),
+    });
+
+    for (const cookie of [undefined, participant.cookie, organizer.cookie]) {
+      const res = await get(`/eventos/${event.id}`, cookie);
+      const body = await res.text();
+      expect(res.status).toBe(200);
+      expect(body).toContain(`<h1>${event.name}</h1>`);
+      expect(body).toContain("<dd>05/12/2099 21:00</dd>");
+      expect(body).toContain(`<dd>${event.venue}</dd>`);
+      expect(body).toContain("<dd>R$ 1.234,56</dd>");
+    }
+  });
+
+  it("responde o mesmo 404 para rascunho, cancelado e inexistente, até para o dono", async () => {
+    const organizer = await account("ORGANIZER");
+    const draft = await createTestEvent(db, {
+      organizerId: organizer.user.id,
+      status: "DRAFT",
+    });
+    const cancelled = await createTestEvent(db, {
+      organizerId: organizer.user.id,
+      status: "CANCELLED",
+    });
+
+    for (const cookie of [undefined, organizer.cookie]) {
+      const missing = await get("/eventos/evt_naoexiste000", cookie);
+      const missingBody = await missing.text();
+      expect(missing.status).toBe(404);
+      expect(missingBody).toContain("<h1>Evento não encontrado</h1>");
+
+      for (const event of [draft, cancelled]) {
+        const res = await get(`/eventos/${event.id}`, cookie);
+        const body = await res.text();
+        expect(res.status).toBe(404);
+        expect(body).toBe(missingBody);
+        expect(body).not.toContain(event.name);
+        expect(body).not.toContain(event.venue);
+      }
+    }
+  });
+
+  it.each([
+    "%27",
+    "..%2F..%2Fetc",
+    "evt_%00",
+    "%E0%A4%A",
+    "x".repeat(5000),
+    "1%20OR%201=1",
+    "<script>alert(1)</script>",
+  ])("responde 404, e nunca 500, para o id %j", async (id) => {
+    const res = await get(`/eventos/${id}`);
+    const body = await res.text();
+    expect(res.status).toBe(404);
+    expect(body).not.toContain("<script>alert(1)");
+  });
+
+  it("não aceita escrita", async () => {
+    const organizer = await account("ORGANIZER");
+    const event = await createTestEvent(db, { organizerId: organizer.user.id });
+    const res = await post(
+      `/eventos/${event.id}`,
+      fields({ name: "Trocado" }),
+      organizer.cookie,
+    );
+    expect(res.status).toBe(404);
+    expect(await db.event.findUnique({ where: { id: event.id } })).toEqual(
+      event,
+    );
+  });
+});
