@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Db } from "./db/prisma.js";
 import { contasRoutes } from "./features/contas/routes.js";
 import { loadSession } from "./features/contas/session.js";
+import { eventosRoutes } from "./features/eventos/routes.js";
 import type { AppEnv } from "./shared/http.js";
 import { Layout } from "./shared/layout.js";
 
@@ -36,6 +37,7 @@ export function createApp({ db }: AppDeps): Hono<AppEnv> {
 
   // Cada feature monta as próprias rotas aqui, em uma linha.
   app.route("/", contasRoutes());
+  app.route("/", eventosRoutes());
 
   return app;
 }
