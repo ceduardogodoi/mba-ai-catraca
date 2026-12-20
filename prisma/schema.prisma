@@ -1,0 +1,12 @@
+// Configuração do Prisma. Os modelos ficam em prisma/models/, um arquivo por
+// feature, para que branches paralelas não editem o mesmo arquivo.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
