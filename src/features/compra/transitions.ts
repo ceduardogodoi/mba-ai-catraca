@@ -1,6 +1,6 @@
 import type { DbTx } from "../../db/prisma.js";
-import type { GatewayOutcome } from "../../generated/prisma/client.js";
 import { isSafeId } from "../../shared/ids.js";
+import type { GatewayOutcome } from "./gateway.js";
 
 // Todas as mudanças de status de ingresso do produto estão neste arquivo.
 // Cada uma é um `updateMany` com o status de origem no `where`: um ingresso

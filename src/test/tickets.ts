@@ -1,5 +1,10 @@
 import type { Db } from "../db/prisma.js";
 import {
+  createSimulatedGateway,
+  type PaymentGateway,
+  processDueCharges,
+} from "../features/compra/gateway.js";
+import {
   newTicketCode,
   type TicketRecord,
 } from "../features/compra/tickets.js";
@@ -47,4 +52,28 @@ export async function createTestTicket(
       checkedInAt: checkedIn ? new Date() : null,
     },
   });
+}
+
+// Bem depois de qualquer `due_at`: 40 s é o maior atraso do gateway.
+const FAR_FUTURE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Entrega na hora todas as cobranças pendentes do gateway, vencidas ou não, e
+ * devolve quantas entregou. Os testes dividem o mesmo banco: passe `eventId`
+ * para entregar só as cobranças do evento do teste e não resolver ingressos de
+ * outro teste que ainda os espera pendentes.
+ */
+export async function settleGateway(
+  db: Db,
+  options: { eventId?: string } = {},
+): Promise<number> {
+  return processDueCharges(db, {
+    now: new Date(Date.now() + FAR_FUTURE_MS),
+    eventId: options.eventId,
+  });
+}
+
+/** Gateway simulado com atraso zero, para `createApp` nos testes. */
+export function instantGateway(): PaymentGateway {
+  return createSimulatedGateway({ delayScale: 0 });
 }
