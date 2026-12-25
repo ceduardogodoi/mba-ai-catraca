@@ -725,3 +725,155 @@ describe("compra: ordem dos erros (F04-C04)", () => {
     await expectError(await purchase(event.id), 409, "sold_out");
   });
 });
+
+describe("GET /api/partner/tickets/:ticketId (F04-C05)", () => {
+  function getTicket(id: string) {
+    return api(`/api/partner/tickets/${id}`);
+  }
+
+  it("responde 200 com exatamente as chaves do contrato", async () => {
+    const event = await newEvent();
+    const ticket = await createTestTicket(db, {
+      eventId: event.id,
+      channel: "PARTNER",
+    });
+
+    const res = await getTicket(ticket.id);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual([
+      "checkedIn",
+      "code",
+      "eventId",
+      "status",
+      "ticketId",
+    ]);
+    expect(body).toEqual({
+      ticketId: ticket.id,
+      code: ticket.code,
+      eventId: event.id,
+      status: "confirmed",
+      checkedIn: false,
+    });
+  });
+
+  it.each([
+    ["PENDING", "pending"],
+    ["CONFIRMED", "confirmed"],
+    ["DECLINED", "declined"],
+    ["CANCELLED", "cancelled"],
+    ["REFUNDED", "refunded"],
+  ] as const)("traduz o status %s para %s", async (status, expected) => {
+    const event = await newEvent();
+    const ticket = await createTestTicket(db, { eventId: event.id, status });
+    const body = (await (await getTicket(ticket.id)).json()) as {
+      status: string;
+    };
+    expect(body.status).toBe(expected);
+  });
+
+  it("checkedIn é verdadeiro quando o ingresso tem a marca de check-in", async () => {
+    const event = await newEvent();
+    const ticket = await createTestTicket(db, { eventId: event.id });
+    expect(await (await getTicket(ticket.id)).json()).toMatchObject({
+      checkedIn: false,
+    });
+
+    await db.ticket.update({
+      where: { id: ticket.id },
+      data: { checkedInAt: new Date() },
+    });
+    expect(await (await getTicket(ticket.id)).json()).toMatchObject({
+      status: "confirmed",
+      checkedIn: true,
+    });
+  });
+
+  it("consulta o ingresso comprado pela API e acompanha a resposta do gateway", async () => {
+    const event = await newEvent();
+    const bought = (await (await purchase(event.id)).json()) as Record<
+      string,
+      string
+    >;
+
+    expect(await (await getTicket(bought.ticketId ?? "")).json()).toEqual({
+      ticketId: bought.ticketId,
+      code: bought.code,
+      eventId: event.id,
+      status: "pending",
+      checkedIn: false,
+    });
+    await settleGateway(db, { eventId: event.id });
+    expect(await (await getTicket(bought.ticketId ?? "")).json()).toMatchObject(
+      { status: "confirmed", checkedIn: false },
+    );
+  });
+
+  it("consulta também o ingresso comprado na vitrine, com o código de Meus ingressos", async () => {
+    const { user, password } = await createUser(db, { role: "PARTICIPANT" });
+    const Cookie = await loginAs(app, { email: user.email, password });
+    const event = await newEvent();
+    const bought = await app.request(`/eventos/${event.id}/comprar`, {
+      method: "POST",
+      headers: { Cookie },
+      body: new URLSearchParams({ cardNumber: "4000000000000001" }),
+    });
+    expect(bought.status).toBe(303);
+    await settleGateway(db, { eventId: event.id });
+    const ticket = await db.ticket.findFirstOrThrow({
+      where: { eventId: event.id },
+    });
+    expect(ticket.channel).toBe("WEB");
+
+    expect(await (await getTicket(ticket.id)).json()).toEqual({
+      ticketId: ticket.id,
+      code: ticket.code,
+      eventId: event.id,
+      status: "confirmed",
+      checkedIn: false,
+    });
+    const page = await app.request("/meus-ingressos", { headers: { Cookie } });
+    expect(await page.text()).toContain(ticket.code);
+  });
+
+  it("ingresso de evento cancelado continua consultável", async () => {
+    const event = await newEvent({ status: "CANCELLED" });
+    const ticket = await createTestTicket(db, {
+      eventId: event.id,
+      status: "REFUNDED",
+    });
+    expect(await (await getTicket(ticket.id)).json()).toMatchObject({
+      status: "refunded",
+      eventId: event.id,
+    });
+  });
+
+  it.each([
+    ["inexistente", "tkt_naoexiste000"],
+    ["com aspas", "%27"],
+    ["com NUL", "%00"],
+    ["com aspas e NUL", "%27%00"],
+    ["com caracteres de controle", "tkt%0A%0D%1B"],
+    ["com injeção", encodeURIComponent("' OR '1'='1")],
+    ["de 5.000 caracteres", "t".repeat(5000)],
+    ["com percent-encoding inválido", "%E0%A4%A"],
+    ["não ASCII", encodeURIComponent("tkt_ação✓")],
+    ["com barra codificada", "tkt_a%2Fb"],
+    ["com ponto e traço", "tkt_a.b-c"],
+  ])("id %s: 404 ticket_not_found", async (_name, id) => {
+    await expectError(await getTicket(id), 404, "ticket_not_found");
+  });
+
+  it("o código do ingresso e o id de um evento não servem como id de ingresso", async () => {
+    const event = await newEvent();
+    const ticket = await createTestTicket(db, { eventId: event.id });
+    await expectError(await getTicket(ticket.code), 404, "ticket_not_found");
+    await expectError(await getTicket(event.id), 404, "ticket_not_found");
+    await expectError(
+      await getTicket(ticket.id.toUpperCase()),
+      404,
+      "ticket_not_found",
+    );
+  });
+});

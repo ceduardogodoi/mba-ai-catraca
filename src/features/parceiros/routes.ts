@@ -3,7 +3,7 @@ import { toIsoWithOffset } from "../../shared/datetime.js";
 import type { AppEnv } from "../../shared/http.js";
 import { purchaseTicket } from "../compra/purchase.js";
 import { availableSeatsByEvent } from "../compra/seats.js";
-import { toApiStatus } from "../compra/tickets.js";
+import { findTicketById, toApiStatus } from "../compra/tickets.js";
 import { listEventsOnSale } from "../eventos/events.js";
 import { requirePartnerKey } from "./auth.js";
 import { readPurchaseBody } from "./purchase-body.js";
@@ -72,6 +72,21 @@ export function parceirosRoutes({ apiKey }: { apiKey: string }): Hono<AppEnv> {
       },
       202,
     );
+  });
+
+  // Ingresso de qualquer canal de venda. Id inexistente ou inseguro: `404`.
+  routes.get(`${PREFIX}/tickets/:ticketId`, async (c) => {
+    const ticket = await findTicketById(c.var.db, c.req.param("ticketId"));
+    if (!ticket) {
+      return c.json({ error: "ticket_not_found" }, 404);
+    }
+    return c.json({
+      ticketId: ticket.id,
+      code: ticket.code,
+      eventId: ticket.eventId,
+      status: toApiStatus(ticket.status),
+      checkedIn: ticket.checkedInAt !== null,
+    });
   });
 
   // Com chave válida, o que não é uma das rotas acima (caminho ou método)
