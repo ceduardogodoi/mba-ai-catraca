@@ -46,3 +46,34 @@ export async function cancelEvent(
     return { ok: true, alreadyCancelled: false, refunded, cancelled };
   });
 }
+
+/** Resultado da ação de cancelar, como a página de gestão o mostra. */
+export type CancelNotice = "confirm_required" | "not_published" | "cancelled";
+
+/** Mensagem de cada resultado, exibida na seção `Cancelamento`. */
+export const CANCEL_MESSAGES: Record<CancelNotice, string> = {
+  confirm_required: "Marque a confirmação para cancelar o evento.",
+  not_published: "Só evento publicado pode ser cancelado.",
+  cancelled: "Evento cancelado.",
+};
+
+/**
+ * Chave de cada resultado na query string da página de gestão
+ * (`?cancelamento=<chave>`). É uma lista fechada: a rota só escreve estas
+ * chaves, e a seção só mostra mensagem para elas.
+ */
+export const CANCEL_QUERY_KEYS: Record<CancelNotice, string> = {
+  confirm_required: "confirme",
+  not_published: "nao-publicado",
+  cancelled: "cancelado",
+};
+
+/** O resultado de uma chave da query string, ou `null` se ela não for da lista. */
+export function noticeFromQueryKey(key: unknown): CancelNotice | null {
+  for (const [notice, known] of Object.entries(CANCEL_QUERY_KEYS)) {
+    if (key === known) {
+      return notice as CancelNotice;
+    }
+  }
+  return null;
+}
