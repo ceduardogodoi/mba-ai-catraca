@@ -51,9 +51,9 @@
       "id": "F05",
       "nome": "Check-in",
       "wave": 4,
-      "status": "especificada",
+      "status": "concluida",
       "pasta": "docs/features/F05-check-in",
-      "relatorio": null
+      "relatorio": "docs/features/F05-check-in/avaliacoes/2026-12-25-01.md"
     },
     {
       "id": "F06",
