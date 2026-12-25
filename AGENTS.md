@@ -121,6 +121,10 @@ Apoio aos testes, em `src/test/tickets.ts`:
 
 Nenhum dado de cartão vai para o banco nem para o log: o número só é lido em memória, para validar e para decidir o desfecho.
 
+### O que F06 provê
+
+`getDashboard(db, event)` (`src/features/painel/dashboard.ts`) devolve os seis números do painel (R12), lidos dos ingressos em uma transação `REPEATABLE READ`: não há contador nem tabela de resumo para manter. Quem muda status de ingresso ou de evento não atualiza nada do painel. Na página, cada número está em `<dd data-metric="...">` (`confirmed`, `pending`, `check-ins`, `available-seats`, `revenue`, `refunded`), na seção `Painel`.
+
 ### Git
 
 1. Commits pequenos e lógicos, em português, no formato `tipo: descrição` (`feat`, `fix`, `test`, `docs`, `chore`, `refactor`).
