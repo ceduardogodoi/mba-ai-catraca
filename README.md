@@ -2,7 +2,7 @@
 
 Venda de ingressos para eventos pequenos: shows em bar, workshops, meetups. MVP construído por agentes de código a partir de um PRD, com cada feature avaliada por um agente que não a implementou.
 
-> Em construção. O estado de cada feature está em [`docs/state.json`](docs/state.json).
+As sete features estão concluídas e aprovadas. O estado de cada uma está em [`docs/state.json`](docs/state.json).
 
 ## Como rodar
 
@@ -19,6 +19,8 @@ Pré-requisitos: Linux ou macOS, Docker, Git e Node.js LTS. Nada mais precisa se
 - **Gates** roda verificação de tipos, lint, conferência do arquivo de estado e testes automatizados contra um Postgres real, em containers descartáveis.
 
 Se a porta 3210 estiver ocupada, use outra: `CATRACA_PORT=3999 npm run up`.
+
+Há também `npm run flow`, que percorre de ponta a ponta os passos 1 a 17 do Fluxo do avaliador do [enunciado](DESAFIO.md): sobe o produto, executa cada passo por HTTP, roda os gates, derruba e sobe de novo. Leva cerca de 5 minutos, porque espera de verdade os cartões lentos, e precisa começar com o produto derrubado.
 
 ## Endereços
 
@@ -105,11 +107,40 @@ A chave funciona logo após a subida, sem configuração. Exemplo: `curl -H "X-A
 | PRD | [`docs/PRD.md`](docs/PRD.md) |
 | Arquivo de estado | [`docs/state.json`](docs/state.json) |
 | Porta de entrada dos agentes | [`AGENTS.md`](AGENTS.md) |
-| Pasta de cada feature | `docs/features/FNN-nome/`, com `spec.md`, `plano.md`, `contrato.md` e `avaliacoes/` |
 | Modelos de artefato | [`docs/modelos/`](docs/modelos/) |
+| Apoio aos contratos | [`scripts/contract-helpers.sh`](scripts/contract-helpers.sh) |
+| Fluxo do avaliador automatizado | [`scripts/evaluator-flow.sh`](scripts/evaluator-flow.sh) |
 | Pesquisa inicial | [`docs/research/RESEARCH.md`](docs/research/RESEARCH.md) |
 
-Os links dos PRs da wave paralela entram aqui quando a wave 4 for entregue.
+### Features
+
+Cada pasta tem `spec.md`, `plano.md`, `contrato.md` e `avaliacoes/`, com um arquivo por avaliação. O relatório mais recente é o que vale e é o que o arquivo de estado aponta.
+
+| ID | Feature | Wave | Pasta | Relatórios de avaliação | PR |
+|---|---|---|---|---|---|
+| F01 | Contas e acesso | 1 | [`F01-contas-e-acesso`](docs/features/F01-contas-e-acesso/) | [01](docs/features/F01-contas-e-acesso/avaliacoes/2026-12-20-01.md) reprovado, [02](docs/features/F01-contas-e-acesso/avaliacoes/2026-12-20-02.md) aprovado | [#1](https://github.com/ceduardogodoi/mba-ai-catraca/pull/1) |
+| F02 | Eventos | 2 | [`F02-eventos`](docs/features/F02-eventos/) | [01](docs/features/F02-eventos/avaliacoes/2026-12-20-01.md) aprovado | [#2](https://github.com/ceduardogodoi/mba-ai-catraca/pull/2) |
+| F03 | Compra e vagas | 3 | [`F03-compra-e-vagas`](docs/features/F03-compra-e-vagas/) | [01](docs/features/F03-compra-e-vagas/avaliacoes/2026-12-20-01.md) aprovado | [#3](https://github.com/ceduardogodoi/mba-ai-catraca/pull/3) |
+| F04 | API de parceiros | 4 | [`F04-api-de-parceiros`](docs/features/F04-api-de-parceiros/) | [01](docs/features/F04-api-de-parceiros/avaliacoes/2026-12-25-01.md) aprovado | [#6](https://github.com/ceduardogodoi/mba-ai-catraca/pull/6) |
+| F05 | Check-in | 4 | [`F05-check-in`](docs/features/F05-check-in/) | [01](docs/features/F05-check-in/avaliacoes/2026-12-25-01.md) aprovado | [#5](https://github.com/ceduardogodoi/mba-ai-catraca/pull/5) |
+| F06 | Painel | 4 | [`F06-painel`](docs/features/F06-painel/) | [01](docs/features/F06-painel/avaliacoes/2026-12-25-01.md) aprovado | [#4](https://github.com/ceduardogodoi/mba-ai-catraca/pull/4) |
+| F07 | Cancelamento | 5 | [`F07-cancelamento`](docs/features/F07-cancelamento/) | [01](docs/features/F07-cancelamento/avaliacoes/2026-12-25-01.md) aprovado com ressalva, [02](docs/features/F07-cancelamento/avaliacoes/2026-12-25-02.md) aprovado | [#7](https://github.com/ceduardogodoi/mba-ai-catraca/pull/7) |
+
+O harness (wave 0) não é feature: seus critérios estão na seção 8 do PRD e são verificados pelos gates e pelo fluxo do avaliador.
+
+### PRs da wave paralela
+
+A wave 4 foi implementada por três agentes ao mesmo tempo, cada um na própria branch e worktree, a partir do mesmo commit da `main`:
+
+| PR | Feature | Branch | Primeiro commit | Último commit |
+|---|---|---|---|---|
+| [#6](https://github.com/ceduardogodoi/mba-ai-catraca/pull/6) | F04 API de parceiros | `feat/F04-api-de-parceiros` | 2026-12-25 10:53:36 | 2026-12-25 11:19:42 |
+| [#5](https://github.com/ceduardogodoi/mba-ai-catraca/pull/5) | F05 Check-in | `feat/F05-check-in` | 2026-12-25 10:52:50 | 2026-12-25 11:15:47 |
+| [#4](https://github.com/ceduardogodoi/mba-ai-catraca/pull/4) | F06 Painel | `feat/F06-painel` | 2026-12-25 10:53:15 | 2026-12-25 11:13:35 |
+
+Horários em `-03:00`. O primeiro commit de cada PR é anterior ao último commit dos outros dois. A lista completa está na aba de commits de cada PR.
+
+Os PRs entraram por merge commit, sem squash, para a `main` conservar os commits que os relatórios citam. A integração teve conflitos no README, no `AGENTS.md` e em `src/app.tsx`, resolvidos nos commits de merge das branches da F05 e da F04. Ela também revelou dois problemas que nenhuma branch mostrava sozinha: um teste da página de gestão que F05 e F06 tinham ajustado para o mesmo valor, errado com as duas juntas; e o limite de conexões do banco de teste, esgotado quando os testes das três features passaram a rodar em paralelo.
 
 ## Decisões
 
@@ -151,8 +182,6 @@ A API não tem regra de negócio própria: lista o que a vitrine chama de evento
 
 O corpo da compra é lido como texto e interpretado sem depender do `Content-Type`; a validação é estrita e não apara nada (cartão com espaço é inválido). Um corpo acima de 16 KiB é descartado como inválido. Toda resposta sob o prefixo é JSON: caminho ou método fora das três rotas responde `404` com `{"error":"not_found"}`, e um erro inesperado, `500` com `{"error":"internal_error"}`, sem detalhe. A compra de parceiro nunca é vinculada a uma conta, mesmo quando o e-mail é o de um participante, e a sessão de login não substitui a chave.
 
-As demais decisões (isolamento da avaliação) serão descritas aqui conforme as features forem entregues.
-
 ### Check-in
 
 O check-in avalia o código em uma função só (`checkIn`, em `src/features/checkin/checkin.ts`), na ordem da lista do brief, dentro de uma transação com a linha do evento travada, a mesma trava da compra e do cancelamento. Dois check-ins do mesmo código passam um por vez, e um cancelamento não acontece no meio da avaliação. A marca é gravada por um `UPDATE` condicional (`status = 'CONFIRMED' AND checked_in_at IS NULL`): mesmo sem a trava, só uma escrita liberaria a entrada. O teste automatizado dispara 20 check-ins simultâneos do mesmo código contra o Postgres real e exige exatamente uma `Entrada liberada` e 19 `Ingresso já utilizado`, 20 vezes seguidas, cada uma com um ingresso novo.
@@ -168,3 +197,23 @@ A trava do evento é o que impede o cruzamento com compra, resposta do gateway, 
 Cancelar um evento já cancelado é aceito e não faz nada: um duplo clique ou o reenvio do formulário não vira erro, e os ingressos não são tocados de novo. Como a ação é irreversível, a rota só cancela com `confirm=sim`, a caixa obrigatória do formulário; sem ela, nada acontece. Não existe rota que tire um evento de `CANCELLED`. O envio segue o padrão das outras seções: redireciona para a página de gestão com o resultado em `?cancelamento=<chave>`, de uma lista fechada, e a seção não mostra uma mensagem que o estado atual do evento desminta (`Evento cancelado.` só aparece em evento cancelado).
 
 Dois testes automatizados cruzam o cancelamento com uma rajada contra o Postgres real, 20 vezes cada, sempre em um evento novo: 30 compras (pelo serviço e pela rota da API) mais a entrega de uma resposta do gateway, e 28 check-ins (pelo serviço e pela rota). No fim, nenhum ingresso está pendente ou confirmado, toda compra aceita foi alcançada pela transição do cancelamento, e nenhuma entrada é liberada depois dele. Os critérios cross-feature (X-11 a X-15) são testados com as features de verdade: evento criado pela interface, ingressos de compras reais, check-in e painel da página de gestão, sem estado montado no banco.
+
+### Painel
+
+Os seis números são calculados a cada leitura, a partir dos ingressos, dentro de uma transação com isolamento `REPEATABLE READ`, para virem todos do mesmo instante do banco. Não há contador nem tabela de resumo: foi um número guardado à parte que fez a primeira tentativa do produto somar estorno como receita. As vagas disponíveis vêm da mesma função que a compra e a API usam; a receita é a soma do valor pago gravado em cada ingresso confirmado, nunca preço atual vezes quantidade.
+
+### Avaliação isolada do implementador
+
+Cada feature foi implementada por um agente e avaliada por outro, em sessões sem contexto compartilhado. As duas são subagentes do Claude Code (modelo `claude-fable-5-2`) iniciados do zero: nenhum herda a conversa do outro nem a da sessão que os coordena.
+
+O isolamento é feito pelo que cada um recebe:
+
+- **O implementador** recebe o `AGENTS.md`, o PRD e a spec, o plano e o contrato da feature. Faz os commits da feature e não escreve relatório.
+- **O avaliador** recebe só o `AGENTS.md`, o PRD, o contrato da feature e o modelo de relatório. Não recebe a spec nem o plano, é instruído a não ler o código-fonte da feature para decidir um veredito, e não vê o relato do implementador. Ele sobe o ambiente, executa cada item do contrato e cola a saída real como evidência.
+- **O contrato** é o único ponto de contato entre os dois. É escrito antes da implementação e mapeia cada critério do PRD a itens verificáveis por comando.
+
+O avaliador não corrige nada: não altera código, teste, spec nem contrato. Um item reprovado volta ao implementador, e a nova avaliação é feita por outro avaliador de contexto vazio, que refaz todos os itens e escreve um relatório novo. Relatório commitado nunca é editado; cada um aparece em um único commit (`git log -- <caminho>`).
+
+Além dos passos do contrato, cada avaliador é instruído a tentar variações adversariais por critério. Foi assim que a primeira avaliação da F01 reprovou um redirecionamento aberto no login, com caracteres de controle no parâmetro `next`, que o implementador tinha dado como aprovado na própria conferência. Na F07, a primeira avaliação aprovou com ressalva um passo impreciso do contrato; o contrato foi corrigido e uma segunda avaliação completa aprovou sem ressalva.
+
+Quando as features se encontram, a cobrança final é o fluxo do avaliador do enunciado, rodado contra a `main` a partir de um clone limpo (`npm run flow`).
