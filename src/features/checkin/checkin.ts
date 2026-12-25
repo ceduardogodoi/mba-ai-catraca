@@ -62,3 +62,26 @@ export async function checkIn(
     return count === 1 ? "admitted" : "already_used";
   });
 }
+
+/**
+ * Chave de cada resultado na query string da página de gestão
+ * (`?checkin=<chave>`). É uma lista fechada: a rota só escreve estas chaves, e
+ * a seção só mostra mensagem para elas.
+ */
+export const CHECKIN_QUERY_KEYS: Record<CheckinOutcome, string> = {
+  invalid: "invalido",
+  event_cancelled: "evento-cancelado",
+  not_confirmed: "nao-confirmado",
+  already_used: "ja-utilizado",
+  admitted: "liberada",
+};
+
+/** O resultado de uma chave da query string, ou `null` se ela não for da lista. */
+export function outcomeFromQueryKey(key: unknown): CheckinOutcome | null {
+  for (const [outcome, known] of Object.entries(CHECKIN_QUERY_KEYS)) {
+    if (key === known) {
+      return outcome as CheckinOutcome;
+    }
+  }
+  return null;
+}
