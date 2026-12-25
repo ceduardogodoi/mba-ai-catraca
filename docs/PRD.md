@@ -262,7 +262,7 @@ Núcleo de venda: ingresso, vagas, gateway e a compra pela vitrine.
 - Serviço único de compra, usado por qualquer canal: valida o cartão, verifica se o evento está à venda, garante a vaga de forma atômica e cria o ingresso pendente. Devolve o ingresso ou um dos erros `cartão inválido`, `evento indisponível`, `esgotado`.
 - Cálculo único de vagas ocupadas e disponíveis (R05), zero em evento cancelado. A contagem de ocupadas preenche a função que F02 deixou pronta.
 - Gateway simulado atrás de uma interface, com resposta assíncrona e atraso configurável para testes.
-- Transições de status do ingresso, todas condicionais ao status atual.
+- Transições de status do ingresso, todas condicionais ao status atual, inclusive a do cancelamento do evento (confirmados para estornados, pendentes para cancelados), que F07 dispara.
 - Compra na página pública do evento, com `Ingressos esgotados` quando não há vaga.
 - "Meus ingressos" do participante.
 - Regra de lotação mínima ligada à edição de F02.
@@ -321,7 +321,7 @@ A ação de cancelar e o seu efeito sobre os ingressos.
 **Provê**
 
 - Ação de cancelar na seção reservada da página de gestão de um evento publicado.
-- Transição dos ingressos no cancelamento: confirmados para estornados, pendentes para cancelados.
+- O cancelamento em uma transação só: o evento passa a cancelado e a transição dos ingressos provida por F03 é aplicada.
 
 **Consome**
 
