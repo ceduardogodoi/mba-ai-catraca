@@ -1,3 +1,5 @@
+import { DEFAULT_PARTNER_API_KEY } from "./features/parceiros/auth.js";
+
 function required(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -40,6 +42,8 @@ export type Config = {
   gatewayDelayScale: number;
   /** Intervalo do worker do gateway, em milissegundos. */
   gatewayPollMs: number;
+  /** Chave da API de parceiros; o padrão é a documentada no README. */
+  partnerApiKey: string;
 };
 
 export function loadConfig(): Config {
@@ -57,5 +61,7 @@ export function loadConfig(): Config {
     // encurtam o atraso.
     gatewayDelayScale: nonNegative("GATEWAY_DELAY_SCALE", 1),
     gatewayPollMs,
+    // Sem a variável (ou com ela vazia), vale a chave padrão do README.
+    partnerApiKey: process.env.PARTNER_API_KEY || DEFAULT_PARTNER_API_KEY,
   };
 }

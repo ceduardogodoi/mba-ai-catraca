@@ -46,3 +46,17 @@ describe("loadConfig: gateway", () => {
     expect(() => loadConfig()).toThrow("GATEWAY_POLL_MS");
   });
 });
+
+describe("loadConfig: chave de parceiro", () => {
+  it("sem a variável, ou com ela vazia, vale a chave padrão", () => {
+    vi.stubEnv("PARTNER_API_KEY", undefined);
+    expect(loadConfig().partnerApiKey).toBe("pk_catraca_demo_2026");
+    vi.stubEnv("PARTNER_API_KEY", "");
+    expect(loadConfig().partnerApiKey).toBe("pk_catraca_demo_2026");
+  });
+
+  it("lê a chave de PARTNER_API_KEY", () => {
+    vi.stubEnv("PARTNER_API_KEY", "pk_outra_chave");
+    expect(loadConfig().partnerApiKey).toBe("pk_outra_chave");
+  });
+});

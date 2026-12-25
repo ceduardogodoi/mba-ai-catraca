@@ -19,7 +19,11 @@ console.log("Seed concluída");
 const gateway = createSimulatedGateway({
   delayScale: config.gatewayDelayScale,
 });
-const app = createApp({ db, gateway });
+const app = createApp({
+  db,
+  gateway,
+  partnerApiKey: config.partnerApiKey,
+});
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`Catraca ouvindo na porta ${info.port}`);
 });

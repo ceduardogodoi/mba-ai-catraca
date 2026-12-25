@@ -80,7 +80,13 @@ Contas criadas pela seed a cada `npm run up`:
 
 Entre em `http://localhost:3210/entrar`. Novas contas de participante são criadas em `/cadastro`; organizador só existe pela seed.
 
-A chave de parceiro chega com a feature F04 e será documentada aqui na entrega dela.
+Chave da API de parceiros, enviada no cabeçalho `X-Api-Key` em toda requisição a `/api/partner`:
+
+| Chave de parceiro | Cabeçalho |
+|---|---|
+| `pk_catraca_demo_2026` | `X-Api-Key: pk_catraca_demo_2026` |
+
+A chave funciona logo após a subida, sem configuração. Exemplo: `curl -H "X-Api-Key: pk_catraca_demo_2026" http://localhost:3210/api/partner/events`. Para trocar a chave, defina `PARTNER_API_KEY` no ambiente da aplicação.
 
 ## Mapa dos artefatos
 
@@ -129,6 +135,12 @@ O atraso é sorteado com folga dentro da faixa do brief (2 a 4 segundos para as 
 O ingresso não tem coluna de gateway, e o número do cartão não é gravado em lugar nenhum, nem no log: ele só é lido em memória, para validar os 16 dígitos e decidir o desfecho. Trocar o simulado por um gateway real é implementar a interface `PaymentGateway`.
 
 O código do ingresso tem 8 caracteres de um alfabeto sem `I`, `O`, `0` e `1`, com restrição única no banco; em caso de colisão, a compra inteira é repetida com outro código.
+
+### API de parceiros
+
+A API não tem regra de negócio própria: lista o que a vitrine chama de evento à venda, compra pela mesma função `purchaseTicket` e lê o mesmo ingresso, então vagas, gateway e lotação sob rajada valem igual nos dois canais. A chave é conferida antes de qualquer outra coisa em tudo sob `/api/partner` (inclusive rota inexistente e método não suportado), comparada em tempo constante sobre o SHA-256 dos dois valores. Depois dela, a ordem dos erros da compra é a ordem do código: o corpo é validado sem consultar o evento (`422`), e só então a compra verifica evento (`404`) e vaga (`409`), com o evento travado.
+
+O corpo da compra é lido como texto e interpretado sem depender do `Content-Type`; a validação é estrita e não apara nada (cartão com espaço é inválido). Um corpo acima de 16 KiB é descartado como inválido. Toda resposta sob o prefixo é JSON: caminho ou método fora das três rotas responde `404` com `{"error":"not_found"}`, e um erro inesperado, `500` com `{"error":"internal_error"}`, sem detalhe. A compra de parceiro nunca é vinculada a uma conta, mesmo quando o e-mail é o de um participante, e a sessão de login não substitui a chave.
 
 As demais decisões (isolamento da avaliação) serão descritas aqui conforme as features forem entregues.
 

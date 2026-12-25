@@ -9,17 +9,22 @@ import { compraRoutes } from "./features/compra/routes.js";
 import { contasRoutes } from "./features/contas/routes.js";
 import { loadSession } from "./features/contas/session.js";
 import { eventosRoutes } from "./features/eventos/routes.js";
+import { DEFAULT_PARTNER_API_KEY } from "./features/parceiros/auth.js";
+import { parceirosRoutes } from "./features/parceiros/routes.js";
 import type { AppEnv } from "./shared/http.js";
 
 export type AppDeps = {
   db: Db;
   /** O padrão é o gateway simulado, com o atraso da tabela do brief. */
   gateway?: PaymentGateway;
+  /** Chave da API de parceiros. O padrão é a documentada no README. */
+  partnerApiKey?: string;
 };
 
 export function createApp({
   db,
   gateway = createSimulatedGateway(),
+  partnerApiKey = DEFAULT_PARTNER_API_KEY,
 }: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
@@ -42,6 +47,7 @@ export function createApp({
   app.route("/", eventosRoutes());
   app.route("/", compraRoutes());
   app.route("/", checkinRoutes());
+  app.route("/", parceirosRoutes({ apiKey: partnerApiKey }));
 
   return app;
 }
