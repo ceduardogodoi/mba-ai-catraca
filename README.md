@@ -47,6 +47,16 @@ O participante compra na página pública do evento, informando o número do car
 | `0004` | `4000000000000004` | Recusado | Entre 30 e 40 segundos |
 | Qualquer outro | `4000000000001234` | Recusado | Entre 2 e 5 segundos |
 
+O organizador faz o check-in na página de gestão do evento, na seção `Check-in`: informa o código do ingresso (8 caracteres, mostrado em `Meus ingressos`; espaços nas pontas e diferença de caixa são ignorados) e envia em `Fazer check-in`. A página responde com uma de cinco mensagens, e a primeira situação verdadeira, nesta ordem, decide qual:
+
+| # | Situação | Mensagem |
+|---|---|---|
+| 1 | O código não existe ou é de outro evento | `Ingresso inválido para este evento` |
+| 2 | O evento está cancelado | `Evento cancelado` |
+| 3 | O ingresso não está confirmado | `Ingresso não confirmado` |
+| 4 | O ingresso já passou pelo check-in | `Ingresso já utilizado` |
+| 5 | Nenhuma das anteriores | `Entrada liberada` |
+
 O painel do evento fica na seção `Painel` da página de gestão e é calculado a cada carga da página, a partir dos ingressos da vitrine e da API de parceiros:
 
 | Número | O que conta |
@@ -121,3 +131,9 @@ O ingresso não tem coluna de gateway, e o número do cartão não é gravado em
 O código do ingresso tem 8 caracteres de um alfabeto sem `I`, `O`, `0` e `1`, com restrição única no banco; em caso de colisão, a compra inteira é repetida com outro código.
 
 As demais decisões (isolamento da avaliação) serão descritas aqui conforme as features forem entregues.
+
+### Check-in
+
+O check-in avalia o código em uma função só (`checkIn`, em `src/features/checkin/checkin.ts`), na ordem da lista do brief, dentro de uma transação com a linha do evento travada, a mesma trava da compra e do cancelamento. Dois check-ins do mesmo código passam um por vez, e um cancelamento não acontece no meio da avaliação. A marca é gravada por um `UPDATE` condicional (`status = 'CONFIRMED' AND checked_in_at IS NULL`): mesmo sem a trava, só uma escrita liberaria a entrada. O teste automatizado dispara 20 check-ins simultâneos do mesmo código contra o Postgres real e exige exatamente uma `Entrada liberada` e 19 `Ingresso já utilizado`, 20 vezes seguidas, cada uma com um ingresso novo.
+
+O check-in não é um status: a feature só escreve `checked_in_at` e nunca muda o status do ingresso. O campo continua disponível em evento cancelado, e a lista decide a mensagem. O envio responde com redirecionamento para a página de gestão, com o resultado em `?checkin=<chave>`; a chave vem de uma lista fechada, e um valor desconhecido na URL não mostra nada. A mensagem na URL é só leitura: nenhuma marca é gravada sem passar pelo `POST`, que exige o organizador dono do evento.
