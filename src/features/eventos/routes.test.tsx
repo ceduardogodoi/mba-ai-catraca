@@ -431,7 +431,7 @@ describe("página de gestão", () => {
       "Painel",
       "Cancelamento",
     ]);
-    expect(body.match(/Disponível em breve\./g)).toHaveLength(3);
+    expect(body.match(/Disponível em breve\./g)).toHaveLength(1);
 
     const other = await get(`/organizador/eventos/${two.id}`, organizer.cookie);
     const otherBody = await other.text();

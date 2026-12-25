@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Db } from "./db/prisma.js";
+import { checkinRoutes } from "./features/checkin/routes.js";
 import {
   createSimulatedGateway,
   type PaymentGateway,
@@ -45,6 +46,7 @@ export function createApp({
   app.route("/", contasRoutes());
   app.route("/", eventosRoutes());
   app.route("/", compraRoutes());
+  app.route("/", checkinRoutes());
   app.route("/", parceirosRoutes({ apiKey: partnerApiKey }));
 
   return app;
