@@ -43,9 +43,9 @@
       "id": "F04",
       "nome": "API de parceiros",
       "wave": 4,
-      "status": "especificada",
+      "status": "concluida",
       "pasta": "docs/features/F04-api-de-parceiros",
-      "relatorio": null
+      "relatorio": "docs/features/F04-api-de-parceiros/avaliacoes/2026-12-25-01.md"
     },
     {
       "id": "F05",
