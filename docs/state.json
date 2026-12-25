@@ -59,7 +59,7 @@
       "id": "F06",
       "nome": "Painel",
       "wave": 4,
-      "status": "pendente",
+      "status": "especificada",
       "pasta": "docs/features/F06-painel",
       "relatorio": null
     },
