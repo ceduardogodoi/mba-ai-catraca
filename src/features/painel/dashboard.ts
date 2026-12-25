@@ -69,10 +69,23 @@ async function readDashboard(
   };
 }
 
-/** O painel do evento (R12). */
+/**
+ * O painel do evento (R12). As consultas rodam em uma transação `REPEATABLE
+ * READ`: os seis números saem do mesmo instante do banco, e uma compra, uma
+ * resposta do gateway ou um cancelamento no meio da leitura não mistura dois
+ * estados. É só leitura: a transação não trava nada nem falha por conflito.
+ */
 export async function getDashboard(
   db: Db,
   event: EventRecord,
 ): Promise<Dashboard> {
-  return readDashboard(db, event);
+  return db.$transaction(
+    async (tx) => {
+      // Lotação e status do mesmo instante dos ingressos: o registro recebido
+      // foi lido antes, fora desta transação.
+      const current = await tx.event.findUnique({ where: { id: event.id } });
+      return readDashboard(tx, current ?? event);
+    },
+    { isolationLevel: "RepeatableRead" },
+  );
 }
