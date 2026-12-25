@@ -6,7 +6,11 @@ import type { AppEnv } from "../../shared/http.js";
 import { createUser, loginAs } from "../../test/accounts.js";
 import { createTestDb } from "../../test/db.js";
 import { createTestEvent, type TestEventOptions } from "../../test/events.js";
-import { createTestTicket, instantGateway } from "../../test/tickets.js";
+import {
+  createTestTicket,
+  instantGateway,
+  settleGateway,
+} from "../../test/tickets.js";
 import { DEFAULT_PARTNER_API_KEY } from "./auth.js";
 import { parceirosRoutes } from "./routes.js";
 
@@ -357,5 +361,367 @@ describe("GET /api/partner/events (F04-C02)", () => {
       data: { status: "CANCELLED" },
     });
     expect(await listed(event.id)).toBeUndefined();
+  });
+});
+
+describe("POST /api/partner/events/:eventId/purchases (F04-C03, F04-C06)", () => {
+  it("responde 202 com ticketId, code e status pending, e o ingresso nasce PARTNER, sem conta, com o preço do evento", async () => {
+    const event = await newEvent({ capacity: 3, priceCents: 7300 });
+
+    const res = await purchase(event.id);
+    expect(res.status).toBe(202);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    const body = (await res.json()) as Record<string, string>;
+    expect(Object.keys(body).sort()).toEqual(["code", "status", "ticketId"]);
+    expect(body.status).toBe("pending");
+    expect(body.ticketId).toMatch(/^tkt_[a-z2-7]{12}$/);
+    expect(body.code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+
+    const ticket = await db.ticket.findUniqueOrThrow({
+      where: { id: body.ticketId },
+      include: { gatewayCharge: true },
+    });
+    expect(ticket).toMatchObject({
+      code: body.code,
+      eventId: event.id,
+      status: "PENDING",
+      channel: "PARTNER",
+      buyerUserId: null,
+      buyerEmail: "ana@example.com",
+      pricePaidCents: 7300,
+      checkedInAt: null,
+    });
+    expect(ticket.gatewayCharge).not.toBeNull();
+    expect((await listed(event.id))?.availableSeats).toBe(2);
+  });
+
+  it("o gateway resolve o ingresso: 0001 confirma, 0002 recusa e devolve a vaga", async () => {
+    const event = await newEvent({ capacity: 2 });
+    const approved = (await (await purchase(event.id)).json()) as {
+      ticketId: string;
+    };
+    const declined = (await (
+      await purchase(event.id, {
+        ...VALID_BODY,
+        cardNumber: "4000000000000002",
+      })
+    ).json()) as { ticketId: string };
+    expect((await listed(event.id))?.availableSeats).toBe(0);
+
+    await settleGateway(db, { eventId: event.id });
+
+    const statusOf = async (id: string) =>
+      (await db.ticket.findUniqueOrThrow({ where: { id } })).status;
+    expect(await statusOf(approved.ticketId)).toBe("CONFIRMED");
+    expect(await statusOf(declined.ticketId)).toBe("DECLINED");
+    expect((await listed(event.id))?.availableSeats).toBe(1);
+  });
+
+  it("com o e-mail de um participante, o ingresso não fica vinculado à conta nem aparece em Meus ingressos", async () => {
+    const { user, password } = await createUser(db, { role: "PARTICIPANT" });
+    const Cookie = await loginAs(app, { email: user.email, password });
+    const event = await newEvent();
+
+    // Mesmo enviando o cookie do participante junto com a chave.
+    const res = await api(`/api/partner/events/${event.id}/purchases`, {
+      method: "POST",
+      headers: { Cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...VALID_BODY, buyerEmail: user.email }),
+    });
+    expect(res.status).toBe(202);
+    const { ticketId, code } = (await res.json()) as Record<string, string>;
+
+    const ticket = await db.ticket.findUniqueOrThrow({
+      where: { id: ticketId },
+    });
+    expect(ticket).toMatchObject({
+      buyerUserId: null,
+      buyerEmail: user.email,
+      channel: "PARTNER",
+    });
+    const page = await app.request("/meus-ingressos", { headers: { Cookie } });
+    expect(page.status).toBe(200);
+    expect(await page.text()).not.toContain(code);
+  });
+
+  it("ignora campos extras: comprador, canal, status e preço nunca vêm do corpo", async () => {
+    const { user } = await createUser(db, { role: "PARTICIPANT" });
+    const event = await newEvent({ priceCents: 5000 });
+    const res = await purchase(event.id, {
+      ...VALID_BODY,
+      buyerUserId: user.id,
+      channel: "WEB",
+      status: "confirmed",
+      pricePaidCents: 1,
+      priceCents: 1,
+      eventId: "evt_outro",
+    });
+    expect(res.status).toBe(202);
+    const { ticketId } = (await res.json()) as Record<string, string>;
+    expect(
+      await db.ticket.findUniqueOrThrow({ where: { id: ticketId } }),
+    ).toMatchObject({
+      eventId: event.id,
+      buyerUserId: null,
+      channel: "PARTNER",
+      status: "PENDING",
+      pricePaidCents: 5000,
+    });
+  });
+
+  it("não depende do Content-Type", async () => {
+    const event = await newEvent();
+    for (const contentType of ["text/plain", "application/xml", null]) {
+      const headers = new Headers();
+      if (contentType) {
+        headers.set("Content-Type", contentType);
+      }
+      const res = await api(`/api/partner/events/${event.id}/purchases`, {
+        method: "POST",
+        headers,
+        body: new TextEncoder().encode(JSON.stringify(VALID_BODY)),
+      });
+      expect(res.status).toBe(202);
+    }
+    expect(await ticketCount(event.id)).toBe(3);
+  });
+});
+
+describe("compra: corpo inválido (F04-C04)", () => {
+  const CARD = VALID_BODY.cardNumber;
+  const EMAIL = VALID_BODY.buyerEmail;
+  const INVALID_BODIES: [string, unknown][] = [
+    ["sem buyerEmail", { cardNumber: CARD }],
+    ["sem cardNumber", { buyerEmail: EMAIL }],
+    ["objeto vazio", {}],
+    ["e-mail sem arroba", { buyerEmail: "ana-sem-arroba", cardNumber: CARD }],
+    ["e-mail sem domínio", { buyerEmail: "ana@", cardNumber: CARD }],
+    ["e-mail vazio", { buyerEmail: "", cardNumber: CARD }],
+    [
+      "e-mail com espaço na ponta",
+      { buyerEmail: ` ${EMAIL}`, cardNumber: CARD },
+    ],
+    ["e-mail com espaço no fim", { buyerEmail: `${EMAIL} `, cardNumber: CARD }],
+    [
+      "e-mail com quebra de linha",
+      { buyerEmail: `${EMAIL}\n`, cardNumber: CARD },
+    ],
+    [
+      "e-mail com NUL",
+      { buyerEmail: "a\u0000na@example.com", cardNumber: CARD },
+    ],
+    [
+      "dois e-mails",
+      { buyerEmail: `${EMAIL},b@example.com`, cardNumber: CARD },
+    ],
+    [
+      "e-mail com mais de 254 caracteres",
+      { buyerEmail: `${"a".repeat(243)}@example.com`, cardNumber: CARD },
+    ],
+    ["e-mail que é número", { buyerEmail: 123, cardNumber: CARD }],
+    ["e-mail nulo", { buyerEmail: null, cardNumber: CARD }],
+    ["e-mail que é lista", { buyerEmail: [EMAIL], cardNumber: CARD }],
+    ["e-mail que é objeto", { buyerEmail: { value: EMAIL }, cardNumber: CARD }],
+    ["cartão curto", { buyerEmail: EMAIL, cardNumber: "123" }],
+    ["cartão de 15 dígitos", { buyerEmail: EMAIL, cardNumber: CARD.slice(1) }],
+    ["cartão de 17 dígitos", { buyerEmail: EMAIL, cardNumber: `${CARD}1` }],
+    ["cartão vazio", { buyerEmail: EMAIL, cardNumber: "" }],
+    ["cartão com espaço no fim", { buyerEmail: EMAIL, cardNumber: `${CARD} ` }],
+    [
+      "cartão com espaço no começo",
+      { buyerEmail: EMAIL, cardNumber: ` ${CARD}` },
+    ],
+    [
+      "cartão com espaços no meio",
+      { buyerEmail: EMAIL, cardNumber: "4000 0000 0000 0001" },
+    ],
+    ["cartão com letra", { buyerEmail: EMAIL, cardNumber: "400000000000000a" }],
+    [
+      "cartão com dígitos não ASCII",
+      { buyerEmail: EMAIL, cardNumber: "４０００００００００００００００１" },
+    ],
+    [
+      "cartão com quebra de linha",
+      { buyerEmail: EMAIL, cardNumber: `${CARD}\n` },
+    ],
+    ["cartão nulo", { buyerEmail: EMAIL, cardNumber: null }],
+    ["cartão que é lista", { buyerEmail: EMAIL, cardNumber: [CARD] }],
+    ["cartão booleano", { buyerEmail: EMAIL, cardNumber: true }],
+    [
+      "cartão como número JSON",
+      `{"buyerEmail":"${EMAIL}","cardNumber":4000000000000001}`,
+    ],
+    ["JSON malformado", '{"buyerEmail":'],
+    [
+      "JSON com vírgula sobrando",
+      `{"buyerEmail":"${EMAIL}","cardNumber":"${CARD}",}`,
+    ],
+    [
+      "dois objetos",
+      `${JSON.stringify(VALID_BODY)}${JSON.stringify(VALID_BODY)}`,
+    ],
+    ["corpo vazio", ""],
+    ["só espaços", "   "],
+    ["lista vazia", "[]"],
+    ["lista com o objeto válido", [VALID_BODY]],
+    ["texto JSON", '"texto"'],
+    ["número JSON", "42"],
+    ["null", "null"],
+    ["true", "true"],
+    ["formulário", `buyerEmail=${EMAIL}&cardNumber=${CARD}`],
+    [
+      "campos válidos só dentro de __proto__",
+      `{"__proto__":${JSON.stringify(VALID_BODY)}}`,
+    ],
+    [
+      "campos com outra caixa",
+      {
+        buyeremail: EMAIL,
+        cardnumber: CARD,
+        BuyerEmail: EMAIL,
+        CardNumber: CARD,
+      },
+    ],
+    ["JSON aninhado demais", `${"[".repeat(200_000)}${"]".repeat(200_000)}`],
+    [
+      "corpo enorme, mesmo com os campos válidos",
+      JSON.stringify({ ...VALID_BODY, extra: "x".repeat(2_000_000) }),
+    ],
+  ];
+
+  it.each(INVALID_BODIES)(
+    "%s: 422 invalid_request, sem criar ingresso",
+    async (_name, body) => {
+      const event = await newEvent();
+      await expectError(await purchase(event.id, body), 422, "invalid_request");
+      expect(await ticketCount(event.id)).toBe(0);
+    },
+  );
+
+  it("sem corpo nenhum: 422", async () => {
+    const event = await newEvent();
+    const res = await api(`/api/partner/events/${event.id}/purchases`, {
+      method: "POST",
+    });
+    await expectError(res, 422, "invalid_request");
+  });
+
+  it("corpo com bytes que não são UTF-8: 422", async () => {
+    const event = await newEvent();
+    const res = await api(`/api/partner/events/${event.id}/purchases`, {
+      method: "POST",
+      body: new Uint8Array([0xff, 0xfe, 0x00, 0x7b, 0xc3, 0x28]),
+    });
+    await expectError(res, 422, "invalid_request");
+  });
+
+  it("aceita __proto__ e constructor como campos extras, sem efeito", async () => {
+    const event = await newEvent();
+    const res = await purchase(
+      event.id,
+      `{"__proto__":{"admin":true},"constructor":{"prototype":{"admin":true}},"buyerEmail":"ana@example.com","cardNumber":"4000000000000001"}`,
+    );
+    expect(res.status).toBe(202);
+    expect(({} as Record<string, unknown>).admin).toBeUndefined();
+  });
+
+  it("com chave repetida no JSON vale a última", async () => {
+    const event = await newEvent();
+    await expectError(
+      await purchase(
+        event.id,
+        `{"buyerEmail":"ana@example.com","cardNumber":"4000000000000001","cardNumber":"123"}`,
+      ),
+      422,
+      "invalid_request",
+    );
+  });
+});
+
+describe("compra: evento indisponível e sem vaga (F04-C04)", () => {
+  it.each([
+    ["inexistente", "evt_naoexiste000"],
+    ["de id com aspas e NUL", "%27%00"],
+    ["de id com caracteres de controle", "evt%0A%0D%09"],
+    ["de id com injeção", encodeURIComponent("' OR 1=1 --")],
+    ["de id enorme", "e".repeat(5000)],
+    ["de id com percent-encoding inválido", "%E0%A4%A"],
+    ["de id não ASCII", encodeURIComponent("evt_ação✓")],
+  ])("evento %s: 404 event_not_available", async (_name, id) => {
+    await expectError(await purchase(id), 404, "event_not_available");
+  });
+
+  it("evento em rascunho ou cancelado: 404 event_not_available, sem criar ingresso", async () => {
+    for (const status of ["DRAFT", "CANCELLED"] as const) {
+      const event = await newEvent({ status });
+      await expectError(await purchase(event.id), 404, "event_not_available");
+      expect(await ticketCount(event.id)).toBe(0);
+    }
+  });
+
+  it("sem vaga: 409 sold_out, com a vaga tomada por ingresso pendente ou confirmado", async () => {
+    for (const status of ["PENDING", "CONFIRMED"] as const) {
+      const event = await newEvent({ capacity: 1 });
+      await createTestTicket(db, { eventId: event.id, status });
+      await expectError(await purchase(event.id), 409, "sold_out");
+      expect(await ticketCount(event.id)).toBe(1);
+    }
+  });
+
+  it("a última vaga vendida pela API esgota o evento, e a recusa do gateway a devolve", async () => {
+    const event = await newEvent({ capacity: 1 });
+    const declinedCard = { ...VALID_BODY, cardNumber: "4000000000000002" };
+    expect((await purchase(event.id, declinedCard)).status).toBe(202);
+    await expectError(await purchase(event.id), 409, "sold_out");
+
+    await settleGateway(db, { eventId: event.id });
+    expect((await purchase(event.id)).status).toBe(202);
+    await expectError(await purchase(event.id), 409, "sold_out");
+    expect(await ticketCount(event.id)).toBe(2);
+  });
+});
+
+describe("compra: ordem dos erros (F04-C04)", () => {
+  it("corpo inválido com evento inexistente ou de id hostil: 422", async () => {
+    for (const id of ["evt_naoexiste000", "%27%00"]) {
+      await expectError(
+        await purchase(id, { cardNumber: "123" }),
+        422,
+        "invalid_request",
+      );
+    }
+  });
+
+  it("corpo inválido em evento em rascunho ou cancelado: 422", async () => {
+    for (const status of ["DRAFT", "CANCELLED"] as const) {
+      const event = await newEvent({ status });
+      await expectError(await purchase(event.id, {}), 422, "invalid_request");
+    }
+  });
+
+  it("corpo inválido em evento esgotado: 422", async () => {
+    const event = await newEvent({ capacity: 1 });
+    await createTestTicket(db, { eventId: event.id });
+    await expectError(
+      await purchase(event.id, { cardNumber: "123" }),
+      422,
+      "invalid_request",
+    );
+  });
+
+  it("corpo válido em evento cancelado e esgotado: 404", async () => {
+    const event = await newEvent({ capacity: 1 });
+    await createTestTicket(db, { eventId: event.id });
+    await db.event.update({
+      where: { id: event.id },
+      data: { status: "CANCELLED" },
+    });
+    await expectError(await purchase(event.id), 404, "event_not_available");
+  });
+
+  it("corpo válido em evento esgotado: 409", async () => {
+    const event = await newEvent({ capacity: 1 });
+    await createTestTicket(db, { eventId: event.id });
+    await expectError(await purchase(event.id), 409, "sold_out");
   });
 });

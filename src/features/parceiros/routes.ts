@@ -1,9 +1,12 @@
 import { Hono } from "hono";
 import { toIsoWithOffset } from "../../shared/datetime.js";
 import type { AppEnv } from "../../shared/http.js";
+import { purchaseTicket } from "../compra/purchase.js";
 import { availableSeatsByEvent } from "../compra/seats.js";
+import { toApiStatus } from "../compra/tickets.js";
 import { listEventsOnSale } from "../eventos/events.js";
 import { requirePartnerKey } from "./auth.js";
+import { readPurchaseBody } from "./purchase-body.js";
 
 const PREFIX = "/api/partner";
 
@@ -31,6 +34,43 @@ export function parceirosRoutes({ apiKey }: { apiKey: string }): Hono<AppEnv> {
         priceCents: event.priceCents,
         availableSeats: seats.get(event.id) ?? 0,
       })),
+    );
+  });
+
+  // Compra. A ordem dos erros é a do contrato: corpo (`422`), evento (`404`),
+  // vaga (`409`). O id do evento só é consultado com o corpo válido, e as duas
+  // últimas verificações são de `purchaseTicket`, com o evento travado.
+  routes.post(`${PREFIX}/events/:eventId/purchases`, async (c) => {
+    const body = await readPurchaseBody(c.req.raw);
+    if (!body) {
+      return c.json({ error: "invalid_request" }, 422);
+    }
+    const result = await purchaseTicket(c.var.db, c.var.gateway, {
+      eventId: c.req.param("eventId"),
+      cardNumber: body.cardNumber,
+      channel: "PARTNER",
+      // Compra de parceiro nunca tem conta, mesmo com e-mail de participante.
+      buyerUserId: null,
+      buyerEmail: body.buyerEmail,
+    });
+    if (!result.ok) {
+      switch (result.reason) {
+        case "event_not_available":
+          return c.json({ error: "event_not_available" }, 404);
+        case "sold_out":
+          return c.json({ error: "sold_out" }, 409);
+        default:
+          return c.json({ error: "invalid_request" }, 422);
+      }
+    }
+    const { ticket } = result;
+    return c.json(
+      {
+        ticketId: ticket.id,
+        code: ticket.code,
+        status: toApiStatus(ticket.status),
+      },
+      202,
     );
   });
 
