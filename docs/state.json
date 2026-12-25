@@ -51,7 +51,7 @@
       "id": "F05",
       "nome": "Check-in",
       "wave": 4,
-      "status": "pendente",
+      "status": "especificada",
       "pasta": "docs/features/F05-check-in",
       "relatorio": null
     },
