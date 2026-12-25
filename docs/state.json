@@ -67,7 +67,7 @@
       "id": "F07",
       "nome": "Cancelamento",
       "wave": 5,
-      "status": "pendente",
+      "status": "especificada",
       "pasta": "docs/features/F07-cancelamento",
       "relatorio": null
     }
