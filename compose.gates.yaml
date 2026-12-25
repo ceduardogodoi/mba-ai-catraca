@@ -6,7 +6,10 @@ services:
       POSTGRES_USER: catraca
       POSTGRES_PASSWORD: catraca
       POSTGRES_DB: catraca_test
-    command: ["postgres", "-c", "max_connections=200", "-c", "fsync=off"]
+    # Cada arquivo de teste abre um pool de até 40 conexões, e o Vitest roda um
+    # arquivo por núcleo da máquina. O limite precisa cobrir esse produto: com
+    # 200, uma máquina de 18 núcleos esgotava as conexões nos testes de rajada.
+    command: ["postgres", "-c", "max_connections=1000", "-c", "fsync=off"]
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:
