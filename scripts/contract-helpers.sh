@@ -98,3 +98,48 @@ codigo() {
 
 # Página de gestão de um evento. Uso: gestao <cookie do organizador> <id>
 gestao() { curl -s -b "$1" "$WEB/organizador/eventos/$2"; }
+
+# Cancela um evento, confirmando a ação. Imprime status HTTP e destino.
+# Uso: cancelar <cookie do organizador> <id>
+cancelar() {
+  curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" -b "$1" \
+    --data-urlencode "confirm=sim" "$WEB/organizador/eventos/$2/cancelar"
+}
+
+# Envia um código ao check-in e imprime a mensagem exibida na página de gestão.
+# Uso: checkin <cookie do organizador> <id do evento> <código>
+checkin() {
+  curl -s -L -b "$1" --data-urlencode "code=$3" \
+    "$WEB/organizador/eventos/$2/check-in" |
+    grep -o '<p role="status">[^<]*</p>' | sed 's/<[^>]*>//g'
+}
+
+# Imprime os seis números do painel de um evento, um por linha, rótulo=valor.
+# Uso: painel <cookie do organizador> <id do evento>
+painel() {
+  gestao "$1" "$2" |
+    grep -o '<dt>[^<]*</dt><dd data-metric="[^"]*">[^<]*</dd>' |
+    sed -E 's|<dt>([^<]*)</dt><dd data-metric="[^"]*">([^<]*)</dd>|\1=\2|'
+}
+
+# Requisição à API de parceiros com a chave; imprime o corpo e, na última
+# linha, o status HTTP. Uso: api [opções do curl] <url>
+api() { curl -s -w "\n%{http_code}\n" -H "X-Api-Key: $KEY" "$@"; }
+
+# Compra pela API de parceiros; imprime o corpo JSON da resposta.
+# Uso: comprar_api <id do evento> <cartão>
+comprar_api() {
+  curl -s -X POST "$API/api/partner/events/$1/purchases" \
+    -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
+    -d "{\"buyerEmail\":\"parceiro@example.com\",\"cardNumber\":\"$2\"}"
+}
+
+# Extrai um campo de um JSON lido da entrada. Uso: comprar_api ... | campo code
+campo() {
+  node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s)['$1']))"
+}
+
+# Status de um ingresso pela API de parceiros. Uso: status_api <ticketId>
+status_api() {
+  curl -s -H "X-Api-Key: $KEY" "$API/api/partner/tickets/$1" | campo status
+}
