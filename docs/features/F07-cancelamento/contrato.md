@@ -34,12 +34,12 @@ Use um nome único em cada evento. Os cartões de final `0003` e `0004` levam de
 - **Passos:**
   1. `E=$(evento "$TMP/a.txt" "<nome>" 5 "100,00")`. `gestao "$TMP/a.txt" $E`.
   2. Sem confirmação: `curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" -b "$TMP/a.txt" -X POST "$WEB/organizador/eventos/$E/cancelar"`; `sql "SELECT status FROM events WHERE id = '$E'"`.
-  3. `cancelar "$TMP/a.txt" $E`; `sql "SELECT status FROM events WHERE id = '$E'"`; `gestao "$TMP/a.txt" $E`.
+  3. `cancelar "$TMP/a.txt" $E`; `sql "SELECT status FROM events WHERE id = '$E'"`. Abra o destino do redirecionamento (`curl -s -b "$TMP/a.txt" "<destino>"`) e, depois, a página de gestão sem query string (`gestao "$TMP/a.txt" $E`).
   4. `R=$(rascunho "$TMP/a.txt" "<nome R>" 5 "100,00")`; `gestao "$TMP/a.txt" $R`; `cancelar "$TMP/a.txt" $R`; `sql "SELECT status FROM events WHERE id = '$R'"`; abra o destino do redirecionamento.
 - **Esperado:**
   1. A seção `Cancelamento` traz o botão `Cancelar evento` e a caixa `confirm`, e não traz `Disponível em breve.`.
   2. `303` para `...?cancelamento=confirme`; `PUBLISHED`.
-  3. `303` para `$WEB/organizador/eventos/$E?cancelamento=cancelado`; `CANCELLED`; a página mostra o rótulo `Cancelado` e `Evento cancelado.`.
+  3. `303` para `$WEB/organizador/eventos/$E?cancelamento=cancelado`; `CANCELLED`. O destino do redirecionamento mostra `Evento cancelado.` em `<p role="status">`. A página de gestão sem query string mostra o rótulo `Cancelado` e `Este evento foi cancelado.`, e não mostra mais a mensagem do redirecionamento.
   4. A página do rascunho não tem o botão `Cancelar evento`. A requisição responde `303` para `...?cancelamento=nao-publicado`; o status continua `DRAFT`; a página aberta mostra `Só evento publicado pode ser cancelado.`.
 
 ### I-03: o cancelamento é irreversível
