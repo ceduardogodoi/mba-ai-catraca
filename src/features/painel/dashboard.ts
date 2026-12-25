@@ -1,4 +1,6 @@
 import type { Db, DbTx } from "../../db/prisma.js";
+import { availableSeats } from "../compra/seats.js";
+import type { EventRecord } from "../eventos/events.js";
 
 /** Os seis números do painel do evento (R12). */
 export type Dashboard = {
@@ -16,35 +18,61 @@ export type Dashboard = {
   refunded: number;
 };
 
-/** Contagens do painel que saem direto do status do ingresso. */
-export type StatusCounts = Pick<
-  Dashboard,
-  "confirmed" | "pending" | "refunded"
->;
-
-/**
- * Confirmados, pendentes e estornados do evento, contados na leitura a partir
- * dos ingressos, sem filtro de canal. Recusados e cancelados não entram em
- * nenhum número.
- */
-export async function countByStatus(
+// Os números são calculados na leitura, a partir dos ingressos do evento, sem
+// filtro de canal: não há contador nem tabela de resumo. Recusados e
+// cancelados não entram em nenhum número.
+async function readDashboard(
   db: Db | DbTx,
-  eventId: string,
-): Promise<StatusCounts> {
+  event: EventRecord,
+): Promise<Dashboard> {
   const groups = await db.ticket.groupBy({
     by: ["status"],
-    where: { eventId },
+    where: { eventId: event.id },
     _count: { _all: true },
+    _sum: { pricePaidCents: true },
   });
-  const counts: StatusCounts = { confirmed: 0, pending: 0, refunded: 0 };
+  let confirmed = 0;
+  let pending = 0;
+  let refunded = 0;
+  // Receita: o valor pago em cada compra, só dos confirmados. Nunca o preço
+  // atual do evento vezes a quantidade (R03).
+  let revenueCents = 0;
   for (const group of groups) {
     if (group.status === "CONFIRMED") {
-      counts.confirmed = group._count._all;
+      confirmed = group._count._all;
+      revenueCents = group._sum.pricePaidCents ?? 0;
     } else if (group.status === "PENDING") {
-      counts.pending = group._count._all;
+      pending = group._count._all;
     } else if (group.status === "REFUNDED") {
-      counts.refunded = group._count._all;
+      refunded = group._count._all;
     }
   }
-  return counts;
+
+  // A marca de check-in só conta em ingresso confirmado: um estornado que
+  // passou pelo check-in conta em Estornados.
+  const checkIns = await db.ticket.count({
+    where: {
+      eventId: event.id,
+      status: "CONFIRMED",
+      checkedInAt: { not: null },
+    },
+  });
+
+  return {
+    confirmed,
+    pending,
+    checkIns,
+    // Regra 1 de domínio: o painel não refaz a conta de vagas.
+    availableSeats: await availableSeats(db, event),
+    revenueCents,
+    refunded,
+  };
+}
+
+/** O painel do evento (R12). */
+export async function getDashboard(
+  db: Db,
+  event: EventRecord,
+): Promise<Dashboard> {
+  return readDashboard(db, event);
 }
