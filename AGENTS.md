@@ -133,6 +133,10 @@ Tudo em `src/features/checkin/`. A referência completa é a [spec da F05](docs/
 
 O check-in não é status: `checkIn` nunca muda o `status` do ingresso. Quem só precisa saber se houve check-in lê `checkedInAt` do ingresso.
 
+### O que F06 provê
+
+`getDashboard(db, event)` (`src/features/painel/dashboard.ts`) devolve os seis números do painel (R12), lidos dos ingressos em uma transação `REPEATABLE READ`: não há contador nem tabela de resumo para manter. Quem muda status de ingresso ou de evento não atualiza nada do painel. Na página, cada número está em `<dd data-metric="...">` (`confirmed`, `pending`, `check-ins`, `available-seats`, `revenue`, `refunded`), na seção `Painel`.
+
 ### Git
 
 1. Commits pequenos e lógicos, em português, no formato `tipo: descrição` (`feat`, `fix`, `test`, `docs`, `chore`, `refactor`).

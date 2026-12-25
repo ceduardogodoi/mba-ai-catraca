@@ -57,6 +57,17 @@ O organizador faz o check-in na página de gestão do evento, na seção `Check-
 | 4 | O ingresso já passou pelo check-in | `Ingresso já utilizado` |
 | 5 | Nenhuma das anteriores | `Entrada liberada` |
 
+O painel do evento fica na seção `Painel` da página de gestão e é calculado a cada carga da página, a partir dos ingressos da vitrine e da API de parceiros:
+
+| Número | O que conta |
+|---|---|
+| `Confirmados` | Ingressos confirmados, com ou sem check-in |
+| `Pendentes` | Ingressos pendentes |
+| `Check-ins` | Ingressos confirmados que já passaram pelo check-in |
+| `Vagas disponíveis` | Lotação menos pendentes e confirmados; zero em evento cancelado |
+| `Receita` | Soma do valor pago pelos confirmados, com o preço da hora de cada compra |
+| `Estornados` | Ingressos estornados |
+
 ## Credenciais
 
 Contas criadas pela seed a cada `npm run up`:
