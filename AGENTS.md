@@ -36,6 +36,12 @@ Um trabalho só está pronto quando `npm run gates` passa.
 
 O `compose.yaml` não define nenhuma das duas, e não deve definir: o modo padrão segue a tabela do brief (regra 7 de domínio). Os testes não dependem delas: usam `instantGateway()` e `settleGateway()` (`src/test/tickets.ts`).
 
+### Variável de ambiente da API de parceiros
+
+| Variável | Padrão | O que faz |
+|---|---|---|
+| `PARTNER_API_KEY` | `pk_catraca_demo_2026` | Chave exigida no cabeçalho `X-Api-Key` de toda rota sob `/api/partner`. O `compose.yaml` não a define: o produto sobe com a chave padrão, documentada no README. Nos testes, `createApp({ db, gateway })` já usa a padrão (`DEFAULT_PARTNER_API_KEY`, em `src/features/parceiros/auth.ts`) |
+
 ## Stack
 
 - TypeScript em Node.js 24, módulos ES. Imports relativos levam a extensão `.js`, mesmo apontando para arquivos `.ts` ou `.tsx`.
