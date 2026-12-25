@@ -47,6 +47,17 @@ O participante compra na página pública do evento, informando o número do car
 | `0004` | `4000000000000004` | Recusado | Entre 30 e 40 segundos |
 | Qualquer outro | `4000000000001234` | Recusado | Entre 2 e 5 segundos |
 
+O painel do evento fica na seção `Painel` da página de gestão e é calculado a cada carga da página, a partir dos ingressos da vitrine e da API de parceiros:
+
+| Número | O que conta |
+|---|---|
+| `Confirmados` | Ingressos confirmados, com ou sem check-in |
+| `Pendentes` | Ingressos pendentes |
+| `Check-ins` | Ingressos confirmados que já passaram pelo check-in |
+| `Vagas disponíveis` | Lotação menos pendentes e confirmados; zero em evento cancelado |
+| `Receita` | Soma do valor pago pelos confirmados, com o preço da hora de cada compra |
+| `Estornados` | Ingressos estornados |
+
 ## Credenciais
 
 Contas criadas pela seed a cada `npm run up`:
