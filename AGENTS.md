@@ -15,6 +15,7 @@ A máquina só precisa de Docker, Git e Node.js LTS. Nenhum comando abaixo exige
 | `npm run up` | Sobe banco e aplicação, aplica migrações e seed, e só retorna com o produto respondendo |
 | `npm run down` | Derruba tudo que a subida iniciou, inclusive o volume do banco |
 | `npm run gates` | Roda tipos, lint, conferência do arquivo de estado e testes em containers descartáveis |
+| `npm run flow` | Percorre os passos 1 a 17 do Fluxo do avaliador do enunciado: sobe, executa por HTTP, roda os gates, derruba e sobe de novo. Cerca de 5 minutos; comece com o produto derrubado |
 | `npm run test:docker -- <filtro>` | Roda só os testes, listando cada um pelo nome; os argumentos vão para o Vitest (ex.: `src/features/eventos`) |
 | `npm run migrate:new -- <nome>` | Cria a migração do Prisma para as mudanças em `prisma/models/` (ex.: `f02_eventos`) |
 | `npm run logs` | Acompanha o log da aplicação |

@@ -10,6 +10,7 @@
     "up": "docker compose up --build --detach --wait",
     "down": "docker compose down --volumes --remove-orphans",
     "gates": "node scripts/gates.mjs",
+    "flow": "bash scripts/evaluator-flow.sh",
     "test:docker": "node scripts/gates.mjs --tests",
     "migrate:new": "node scripts/migrate-new.mjs",
     "logs": "docker compose logs --follow app",
