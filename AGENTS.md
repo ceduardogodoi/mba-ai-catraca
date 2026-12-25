@@ -143,6 +143,12 @@ O check-in não é status: `checkIn` nunca muda o `status` do ingresso. Quem só
 
 `getDashboard(db, event)` (`src/features/painel/dashboard.ts`) devolve os seis números do painel (R12), lidos dos ingressos em uma transação `REPEATABLE READ`: não há contador nem tabela de resumo para manter. Quem muda status de ingresso ou de evento não atualiza nada do painel. Na página, cada número está em `<dd data-metric="...">` (`confirmed`, `pending`, `check-ins`, `available-seats`, `revenue`, `refunded`), na seção `Painel`.
 
+### O que F07 provê
+
+`cancelEvent(db, eventId)` (`src/features/cancelamento/cancel.ts`) é a única porta que leva um evento a `CANCELLED`. Roda em uma transação: `lockEvent`, confere o status, grava o evento e chama `refundAndCancelTickets` (F03). Devolve `{ ok: true, alreadyCancelled, refunded, cancelled }`, ou `not_found`, ou `not_published` para rascunho; evento já cancelado é aceito sem tocar nos ingressos. Não existe caminho de volta: nenhuma rota tira um evento de `CANCELLED`.
+
+A rota é `POST /organizador/eventos/:id/cancelar`, com `confirm=sim`, e o resultado volta em `?cancelamento=<chave>` (`CANCEL_QUERY_KEYS`, `CANCEL_MESSAGES` e `noticeFromQueryKey`, no mesmo arquivo). Quem precisa de um evento cancelado em um teste de integração cancela pela ação ou por `cancelEvent`, em vez de gravar o status no banco.
+
 ### Git
 
 1. Commits pequenos e lógicos, em português, no formato `tipo: descrição` (`feat`, `fix`, `test`, `docs`, `chore`, `refactor`).

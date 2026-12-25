@@ -67,9 +67,9 @@
       "id": "F07",
       "nome": "Cancelamento",
       "wave": 5,
-      "status": "pendente",
+      "status": "concluida",
       "pasta": "docs/features/F07-cancelamento",
-      "relatorio": null
+      "relatorio": "docs/features/F07-cancelamento/avaliacoes/2026-12-25-02.md"
     }
   ]
 }

@@ -68,6 +68,15 @@ O painel do evento fica na seção `Painel` da página de gestão e é calculado
 | `Receita` | Soma do valor pago pelos confirmados, com o preço da hora de cada compra |
 | `Estornados` | Ingressos estornados |
 
+O organizador cancela um evento publicado na seção `Cancelamento` da página de gestão: marca `Confirmo o cancelamento deste evento` e envia em `Cancelar evento`. O cancelamento é irreversível. Quando a página responde `Evento cancelado.`, tudo já aconteceu:
+
+- o evento saiu da vitrine e da API de parceiros, não vende mais e não pode ser editado nem republicado;
+- os ingressos confirmados passaram a `estornado` e os pendentes a `cancelado`; os recusados continuam recusados;
+- a resposta do gateway que chegar depois não muda nenhum deles;
+- o check-in de qualquer ingresso do evento responde `Evento cancelado`, e o painel mostra vagas zero e os estornados.
+
+A página de gestão do evento cancelado continua acessível ao dono, com o painel e o check-in, sem `Salvar`, `Publicar` nem `Cancelar evento`. Um evento em rascunho não oferece cancelamento.
+
 ## Credenciais
 
 Contas criadas pela seed a cada `npm run up`:
@@ -110,11 +119,11 @@ TypeScript em Node.js, porque Node é o único runtime garantido na máquina de 
 
 ### Eventos
 
-O status do evento é uma coluna só (`DRAFT`, `PUBLISHED` ou `CANCELLED`), de modo que "à venda" é simplesmente `PUBLISHED` e não existe evento publicado e cancelado ao mesmo tempo. Evento de outro organizador responde `404`, igual a evento inexistente: um `403` confirmaria que o id existe. Edição e publicação rodam em transação com a linha do evento travada, a mesma trava que a compra e o cancelamento vão usar. O banco recusa lotação menor que 1 e preço menor ou igual a zero por `CHECK`, mesmo que a validação da aplicação falhe.
+O status do evento é uma coluna só (`DRAFT`, `PUBLISHED` ou `CANCELLED`), de modo que "à venda" é simplesmente `PUBLISHED` e não existe evento publicado e cancelado ao mesmo tempo. Evento de outro organizador responde `404`, igual a evento inexistente: um `403` confirmaria que o id existe. Edição e publicação rodam em transação com a linha do evento travada, a mesma trava que a compra e o cancelamento usam. O banco recusa lotação menor que 1 e preço menor ou igual a zero por `CHECK`, mesmo que a validação da aplicação falhe.
 
 ### Lotação sob compras simultâneas (R07)
 
-Toda compra, de qualquer canal, passa por uma função só (`purchaseTicket`), que roda em uma transação: trava a linha do evento com `SELECT ... FOR UPDATE`, confere se o evento está publicado, conta as vagas ocupadas e só então insere o ingresso, já pendente. A trava faz as compras do mesmo evento passarem uma por vez, então a contagem lida continua verdadeira até o `COMMIT`; compras de eventos diferentes não se esperam. A edição de lotação e a entrega da resposta do gateway usam a mesma trava, e o cancelamento também vai usar: há uma única regra de exclusão para tudo que mexe em vaga.
+Toda compra, de qualquer canal, passa por uma função só (`purchaseTicket`), que roda em uma transação: trava a linha do evento com `SELECT ... FOR UPDATE`, confere se o evento está publicado, conta as vagas ocupadas e só então insere o ingresso, já pendente. A trava faz as compras do mesmo evento passarem uma por vez, então a contagem lida continua verdadeira até o `COMMIT`; compras de eventos diferentes não se esperam. A edição de lotação e a entrega da resposta do gateway usam a mesma trava, e o cancelamento também: há uma única regra de exclusão para tudo que mexe em vaga.
 
 As vagas ocupadas são sempre contadas dos ingressos (pendentes mais confirmados), em um único lugar do código. Não existe contador guardado no evento, que poderia divergir dos ingressos.
 
@@ -149,3 +158,13 @@ As demais decisões (isolamento da avaliação) serão descritas aqui conforme a
 O check-in avalia o código em uma função só (`checkIn`, em `src/features/checkin/checkin.ts`), na ordem da lista do brief, dentro de uma transação com a linha do evento travada, a mesma trava da compra e do cancelamento. Dois check-ins do mesmo código passam um por vez, e um cancelamento não acontece no meio da avaliação. A marca é gravada por um `UPDATE` condicional (`status = 'CONFIRMED' AND checked_in_at IS NULL`): mesmo sem a trava, só uma escrita liberaria a entrada. O teste automatizado dispara 20 check-ins simultâneos do mesmo código contra o Postgres real e exige exatamente uma `Entrada liberada` e 19 `Ingresso já utilizado`, 20 vezes seguidas, cada uma com um ingresso novo.
 
 O check-in não é um status: a feature só escreve `checked_in_at` e nunca muda o status do ingresso. O campo continua disponível em evento cancelado, e a lista decide a mensagem. O envio responde com redirecionamento para a página de gestão, com o resultado em `?checkin=<chave>`; a chave vem de uma lista fechada, e um valor desconhecido na URL não mostra nada. A mensagem na URL é só leitura: nenhuma marca é gravada sem passar pelo `POST`, que exige o organizador dono do evento.
+
+### Cancelamento
+
+O cancelamento é uma transação só (`cancelEvent`, em `src/features/cancelamento/cancel.ts`): trava a linha do evento, confere que ele está publicado, grava `CANCELLED` e aplica a transição dos ingressos (`refundAndCancelTickets`, a mesma de `transitions.ts`). O brief dá 10 segundos para os ingressos mudarem; aqui não há janela, porque quando a requisição responde o evento e os ingressos já estão no estado final. A feature não escreve em ingresso por conta própria.
+
+A trava do evento é o que impede o cruzamento com compra, resposta do gateway, edição de lotação e check-in, que usam a mesma. Uma compra que chegou antes entra e é cancelada junto; uma que chega depois encontra o evento cancelado e é recusada (`404`). Não existe ingresso que escape entre as duas. A resposta tardia do gateway já era inofensiva, porque só muda ingresso pendente.
+
+Cancelar um evento já cancelado é aceito e não faz nada: um duplo clique ou o reenvio do formulário não vira erro, e os ingressos não são tocados de novo. Como a ação é irreversível, a rota só cancela com `confirm=sim`, a caixa obrigatória do formulário; sem ela, nada acontece. Não existe rota que tire um evento de `CANCELLED`. O envio segue o padrão das outras seções: redireciona para a página de gestão com o resultado em `?cancelamento=<chave>`, de uma lista fechada, e a seção não mostra uma mensagem que o estado atual do evento desminta (`Evento cancelado.` só aparece em evento cancelado).
+
+Dois testes automatizados cruzam o cancelamento com uma rajada contra o Postgres real, 20 vezes cada, sempre em um evento novo: 30 compras (pelo serviço e pela rota da API) mais a entrega de uma resposta do gateway, e 28 check-ins (pelo serviço e pela rota). No fim, nenhum ingresso está pendente ou confirmado, toda compra aceita foi alcançada pela transição do cancelamento, e nenhuma entrada é liberada depois dele. Os critérios cross-feature (X-11 a X-15) são testados com as features de verdade: evento criado pela interface, ingressos de compras reais, check-in e painel da página de gestão, sem estado montado no banco.
