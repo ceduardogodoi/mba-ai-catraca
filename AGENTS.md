@@ -121,6 +121,18 @@ Apoio aos testes, em `src/test/tickets.ts`:
 
 Nenhum dado de cartão vai para o banco nem para o log: o número só é lido em memória, para validar e para decidir o desfecho.
 
+### O que F05 provê
+
+Tudo em `src/features/checkin/`. A referência completa é a [spec da F05](docs/features/F05-check-in/spec.md).
+
+| Precisa de | Use | Arquivo |
+|---|---|---|
+| Fazer o check-in de um código | `checkIn(db, eventId, codeText)`. É a única escrita de `checked_in_at`: avalia na ordem de R10, com o evento travado, e devolve `invalid`, `event_cancelled`, `not_confirmed`, `already_used` ou `admitted` | `checkin.ts` |
+| Mensagens de R10 | `CHECKIN_MESSAGES`, literais do brief, uma por resultado | `checkin.ts` |
+| Chave do resultado na URL | `CHECKIN_QUERY_KEYS` e `outcomeFromQueryKey(key)` (`?checkin=<chave>`, lista fechada) | `checkin.ts` |
+
+O check-in não é status: `checkIn` nunca muda o `status` do ingresso. Quem só precisa saber se houve check-in lê `checkedInAt` do ingresso.
+
 ### Git
 
 1. Commits pequenos e lógicos, em português, no formato `tipo: descrição` (`feat`, `fix`, `test`, `docs`, `chore`, `refactor`).
