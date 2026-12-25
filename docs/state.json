@@ -1,7 +1,7 @@
 {
   "projeto": "catraca",
   "prd": "docs/PRD.md",
-  "atualizadoEm": "2026-12-20",
+  "atualizadoEm": "2026-12-25",
   "statusPossiveis": [
     "pendente",
     "especificada",
@@ -43,7 +43,7 @@
       "id": "F04",
       "nome": "API de parceiros",
       "wave": 4,
-      "status": "pendente",
+      "status": "especificada",
       "pasta": "docs/features/F04-api-de-parceiros",
       "relatorio": null
     },
